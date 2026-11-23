@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Fraunces", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  a,
+  input,
+  select {
+    touch-action: manipulation;
+  }
+}
+
+/* Smooth shutter flash & countdown animations */
+@keyframes booth-flash {
+  0% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes countdown-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-booth-flash {
+  animation: booth-flash 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-countdown-pop {
+  animation: countdown-pop 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes focus-reticle-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.42);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.animate-focus-reticle {
+  animation: focus-reticle-pop 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Hide scrollbars cleanly for horizontal touch carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Dedicated Android Print 4R (4x6 in) print rules */
+.print-only-root {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: 4in 6in;
+    margin: 0;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    width: 4in !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-root {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 4in !important;
+  }
+
+  .print-page-4r {
+    width: 4in !important;
+    height: 6in !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+  }
+
+  .print-page-4r:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .print-page-4r img {
+    width: 4in !important;
+    height: 6in !important;
+    object-fit: contain;
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-booth-flash {
+    animation: none !important;
+    opacity: 0.45;
+  }
+
+  .animate-countdown-pop {
+    animation: none !important;
+  }
+}
