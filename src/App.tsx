@@ -37,6 +37,7 @@ import {
   OperatorSettingsModal,
   type OperatorSettingsTab,
 } from './components/OperatorSettingsModal';
+import { OperatorPinModal } from './components/OperatorPinModal';
 import { GuestGalleryView } from './components/GuestGalleryView';
 import { PrintSheetPortal } from './components/PrintSheetPortal';
 
@@ -75,6 +76,28 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
   const [settingsInitialTab, setSettingsInitialTab] =
     useState<OperatorSettingsTab>('branding');
+  const [pinModalOpen, setPinModalOpen] = useState<boolean>(false);
+  const [pendingSettingsTab, setPendingSettingsTab] =
+    useState<OperatorSettingsTab>('branding');
+
+  const handleRequestOpenOperatorSettings = useCallback(
+    (tab: OperatorSettingsTab = 'branding') => {
+      if (settings.operatorPin && settings.operatorPin.trim().length > 0) {
+        setPendingSettingsTab(tab);
+        setPinModalOpen(true);
+      } else {
+        setSettingsInitialTab(tab);
+        setSettingsOpen(true);
+      }
+    },
+    [settings.operatorPin],
+  );
+
+  const handlePinSuccess = useCallback(() => {
+    setPinModalOpen(false);
+    setSettingsInitialTab(pendingSettingsTab);
+    setSettingsOpen(true);
+  }, [pendingSettingsTab]);
 
   // Attract Screen active state (starts active if enabled in settings unless ?autostart=1)
   const [attractVisible, setAttractVisible] = useState<boolean>(() => {
@@ -481,10 +504,7 @@ export default function App() {
               cameraDevices={cameraDevices}
               onRefreshCameraDevices={refreshCameraDevices}
               onSelectPreferredCamera={handleSelectPreferredCamera}
-              onOpenOperatorSettings={() => {
-                setSettingsInitialTab('branding');
-                setSettingsOpen(true);
-              }}
+              onOpenOperatorSettings={() => handleRequestOpenOperatorSettings('branding')}
               onShowAttractScreen={
                 settings.attractScreenEnabled
                   ? () => setAttractVisible(true)
@@ -518,10 +538,7 @@ export default function App() {
                 settings={settings}
                 dateText={dateText}
                 onStart={() => setAttractVisible(false)}
-                onOpenOperatorSettings={() => {
-                  setSettingsInitialTab('branding');
-                  setSettingsOpen(true);
-                }}
+                onOpenOperatorSettings={() => handleRequestOpenOperatorSettings('branding')}
               />
             )}
           </main>
@@ -557,10 +574,7 @@ export default function App() {
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setSettingsInitialTab('branding');
-                    setSettingsOpen(true);
-                  }}
+                  onClick={() => handleRequestOpenOperatorSettings('branding')}
                   aria-label="Buka Pengaturan Operator"
                   className="min-h-[44px] px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200/80 text-zinc-800 text-xs font-medium flex items-center gap-2 transition whitespace-nowrap shrink-0"
                 >
@@ -577,10 +591,7 @@ export default function App() {
                 layoutId={layoutId}
                 settings={settings}
                 onStartNewSession={handleStartNewSession}
-                onOpenOperatorSettings={(tab = 'imgbb') => {
-                  setSettingsInitialTab(tab);
-                  setSettingsOpen(true);
-                }}
+                onOpenOperatorSettings={(tab = 'imgbb') => handleRequestOpenOperatorSettings(tab)}
                 onSyncPrintSheets={handleSyncPrintSheets}
               />
             </main>
@@ -603,6 +614,14 @@ export default function App() {
             onCloseBackToCamera={() => setReviewingStrip(null)}
           />
         )}
+
+        {/* Operator PIN Verification Modal */}
+        <OperatorPinModal
+          isOpen={pinModalOpen}
+          expectedPin={settings.operatorPin}
+          onSuccess={handlePinSuccess}
+          onClose={() => setPinModalOpen(false)}
+        />
 
         {/* Operator Settings Modal (Branding & DSLR, ImgBB QR, IndexedDB Backup) */}
         <OperatorSettingsModal

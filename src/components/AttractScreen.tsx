@@ -1,6 +1,7 @@
 import React from 'react';
 import { Square } from 'lucide-react';
 import type { OperatorSettings } from '../types/photobooth';
+import { unlockAudio } from '../utils/soundEffects';
 
 interface AttractScreenProps {
   settings: OperatorSettings;
@@ -26,10 +27,15 @@ export const AttractScreen: React.FC<AttractScreenProps> = ({
   const displaySubtitle = settings.eventDate?.trim() || settings.eventSubtitle.trim() || dateText || 'Tanggal Acara';
   const customBackgroundUrl = settings.attractBackgroundDataUrl;
 
+  const handleStart = () => {
+    unlockAudio();
+    onStart();
+  };
+
   return (
     <div
       data-testid="attract-screen"
-      onClick={onStart}
+      onClick={handleStart}
       className={`fixed inset-0 z-40 h-dvh w-screen overflow-hidden flex flex-col justify-between items-center cursor-pointer select-none p-6 sm:p-10 ${
         customBackgroundUrl ? 'bg-black' : 'bg-gradient-to-b from-white via-[#F8FAFC] to-[#F1F5F9]'
       }`}
@@ -113,7 +119,7 @@ export const AttractScreen: React.FC<AttractScreenProps> = ({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onStart();
+            handleStart();
           }}
           data-testid="attract-start-button"
           className={`mt-7 min-h-[52px] px-9 py-3.5 rounded-full font-semibold text-sm sm:text-base shadow-lg active:scale-95 transition flex items-center gap-3 ${

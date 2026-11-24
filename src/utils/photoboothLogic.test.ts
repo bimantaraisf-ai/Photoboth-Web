@@ -30,6 +30,12 @@ import { resolveGifPlaybackPlan } from './gifGenerator';
 import { buildAllBackupsZip, computeBackupStats } from './indexedDbBackup';
 import type { BackupSessionRecord } from '../types/photobooth';
 import JSZip from 'jszip';
+import {
+  getDefaultOperatorSettings,
+  resolveCaptureTargets,
+  verifyOperatorPin,
+} from './settingsStorage';
+import { playCountdownBeep, playShutterSound, unlockAudio } from './soundEffects';
 
 test('300 DPI layout specifications match exact physical print dimensions', () => {
   // Strip 2x6 in @ 300 DPI = 600 x 1800 px
@@ -583,6 +589,60 @@ test('personCoverage accurately gates virtual background activation at 2% thresh
   assert.equal(cov2, 0.15);
   assert.equal(cov2 >= 0.02, true);
 });
+
+test('verifyOperatorPin validates matching PIN, rejects wrong PIN, and allows empty stored PIN', () => {
+  // Empty stored PIN means operator access is not locked
+  assert.equal(verifyOperatorPin('', ''), true);
+  assert.equal(verifyOperatorPin('1234', ''), true);
+  assert.equal(verifyOperatorPin('admin', '   '), true);
+
+  // When PIN is set
+  assert.equal(verifyOperatorPin('1234', '1234'), true);
+  assert.equal(verifyOperatorPin(' 1234 ', '1234'), true); // trims whitespace cleanly
+  assert.equal(verifyOperatorPin('9999', '1234'), false);
+  assert.equal(verifyOperatorPin('', '1234'), false);
+});
+
+test('resolveCaptureTargets schedules 1 target in manual mode and all pending targets in auto mode', () => {
+  const emptySlots = [null, null, null];
+
+  // Auto mode: returns all pending targets
+  const autoTargets = resolveCaptureTargets(emptySlots, 3, null, 'auto');
+  assert.deepEqual(autoTargets, [0, 1, 2]);
+
+  // Manual mode: returns only 1 target at a time
+  const manualTargets1 = resolveCaptureTargets(emptySlots, 3, null, 'manual');
+  assert.deepEqual(manualTargets1, [0]);
+
+  // When slot 0 is filled:
+  const slot0Filled = [{ id: '1' }, null, null];
+  const manualTargets2 = resolveCaptureTargets(slot0Filled, 3, null, 'manual');
+  assert.deepEqual(manualTargets2, [1]);
+
+  const autoTargetsPartial = resolveCaptureTargets(slot0Filled, 3, null, 'auto');
+  assert.deepEqual(autoTargetsPartial, [1, 2]);
+
+  // When retaking a specific slot index:
+  const retakeTargets = resolveCaptureTargets(slot0Filled, 3, 0, 'manual');
+  assert.deepEqual(retakeTargets, [0]);
+});
+
+test('getDefaultOperatorSettings includes operatorPin, soundEffectsEnabled, and captureMode defaults', () => {
+  const defaults = getDefaultOperatorSettings();
+  assert.equal(defaults.operatorPin, '');
+  assert.equal(defaults.soundEffectsEnabled, true);
+  assert.equal(defaults.captureMode, 'auto');
+});
+
+test('soundEffects functions execute safely in headless environment without crashing', () => {
+  assert.doesNotThrow(() => {
+    unlockAudio();
+    playShutterSound(false);
+    playCountdownBeep(false, false);
+    playCountdownBeep(true, false);
+  });
+});
+
 
 
 

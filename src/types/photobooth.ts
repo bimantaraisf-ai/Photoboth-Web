@@ -41,6 +41,8 @@ export type ImgBBExpirationSeconds = 900 | 3600 | 86400;
 
 export type ThemeAccentId = 'gold' | 'pastel' | 'neon' | 'minimal';
 
+export type CaptureMode = 'auto' | 'manual';
+
 export type CameraDeviceKind = 'front' | 'back' | 'external';
 
 export interface CameraDeviceInfo {
@@ -170,6 +172,12 @@ export interface OperatorSettings {
   // Auto-GIF Settings
   autoGifEnabled: boolean;
   gifSpeed: GifAnimationSpeed;
+  // Operator Security PIN
+  operatorPin: string;
+  // Sound Effects (DSLR Shutter & Countdown Beeps)
+  soundEffectsEnabled: boolean;
+  // Capture Mode (auto vs manual)
+  captureMode: CaptureMode;
 }
 
 export interface UploadedStripResult {

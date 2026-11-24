@@ -1,4 +1,4 @@
-import type { GifAnimationSpeed, OperatorSettings, ThemeAccentId } from '../types/photobooth';
+import type { CaptureMode, GifAnimationSpeed, OperatorSettings, ThemeAccentId } from '../types/photobooth';
 
 const STORAGE_KEY = 'lensabooth_operator_settings_v2';
 const LEGACY_STORAGE_KEY = 'lensabooth_operator_settings_v1';
@@ -33,6 +33,9 @@ export function getDefaultOperatorSettings(): OperatorSettings {
     preferredCameraDeviceId: '',
     autoGifEnabled: true,
     gifSpeed: 'normal',
+    operatorPin: '',
+    soundEffectsEnabled: true,
+    captureMode: 'auto',
   };
 }
 
@@ -121,6 +124,13 @@ export function loadOperatorSettings(): OperatorSettings {
           ? parsed.autoGifEnabled
           : defaults.autoGifEnabled,
       gifSpeed: validGifSpeed,
+      operatorPin: typeof parsed.operatorPin === 'string' ? parsed.operatorPin : '',
+      soundEffectsEnabled:
+        typeof parsed.soundEffectsEnabled === 'boolean'
+          ? parsed.soundEffectsEnabled
+          : defaults.soundEffectsEnabled,
+      captureMode:
+        parsed.captureMode === 'manual' ? 'manual' : defaults.captureMode,
     };
   } catch {
     return defaults;
@@ -202,4 +212,35 @@ export function compressBrandImageToDataUrl(
     };
     reader.readAsDataURL(file);
   });
+}
+
+/**
+ * Validates operator access PIN. If no PIN is configured (empty), access is unrestricted.
+ */
+export function verifyOperatorPin(inputPin: string, storedPin: string): boolean {
+  if (!storedPin || storedPin.trim() === '') return true;
+  return inputPin.trim() === storedPin.trim();
+}
+
+/**
+ * Resolves the array of slot indices to capture next.
+ * In 'manual' mode, only 1 pose target is scheduled at a time so the user/operator can re-trigger per pose.
+ * In 'auto' mode, all remaining uncaptured slots are scheduled sequentially.
+ */
+export function resolveCaptureTargets(
+  slots: Array<unknown | null | undefined>,
+  totalSlots: number,
+  retakeTargetIndex: number | null,
+  captureMode: CaptureMode,
+): number[] {
+  if (retakeTargetIndex !== null) return [retakeTargetIndex];
+  const pending: number[] = [];
+  for (let i = 0; i < totalSlots; i++) {
+    if (!slots[i]) pending.push(i);
+  }
+  const targets =
+    pending.length > 0
+      ? pending
+      : Array.from({ length: totalSlots }, (_, i) => i);
+  return captureMode === 'manual' ? targets.slice(0, 1) : targets;
 }

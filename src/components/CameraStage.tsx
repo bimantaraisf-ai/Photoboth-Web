@@ -24,6 +24,7 @@ import {
 import type {
   CameraDeviceInfo,
   CapturedSlotPhoto,
+  CaptureMode,
   FilterId,
   FrameId,
   LayoutId,
@@ -52,6 +53,12 @@ import {
   shouldAutoDisableMirror,
 } from '../utils/cameraDevices';
 import { THEME_ACCENT_SPECS } from '../utils/themeAccents';
+import { resolveCaptureTargets } from '../utils/settingsStorage';
+import {
+  playCountdownBeep,
+  playShutterSound,
+  unlockAudio,
+} from '../utils/soundEffects';
 import { type ActiveHudPopover, HudPopovers } from './HudPopovers';
 
 interface CameraStageProps {
@@ -176,6 +183,9 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   const [exposureValue, setExposureValue] = useState<number>(0);
 
   // Capture sequence state
+  const [currentCaptureMode, setCurrentCaptureMode] = useState<CaptureMode>(
+    settings.captureMode || 'auto',
+  );
   const [isCapturingSequence, setIsCapturingSequence] = useState<boolean>(false);
   const [countdownValue, setCountdownValue] = useState<number | null>(null);
   const [activePoseLabel, setActivePoseLabel] = useState<string | null>(null);
@@ -226,6 +236,12 @@ export const CameraStage: React.FC<CameraStageProps> = ({
     () => cameraDevices.find((d) => d.deviceId === settings.preferredCameraDeviceId) ?? null,
     [cameraDevices, settings.preferredCameraDeviceId],
   );
+
+  useEffect(() => {
+    if (settings.captureMode) {
+      setCurrentCaptureMode(settings.captureMode);
+    }
+  }, [settings.captureMode]);
 
   // Track viewport size for pixel-exact dynamic viewfinder mask placement
   useEffect(() => {
@@ -860,9 +876,10 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       setActivePoseLabel(label);
 
       if (timerSeconds > 0) {
-        for (let sec = timerSeconds; sec >= 1; sec--) {
+        for (let sec: number = timerSeconds; sec >= 1; sec--) {
           if (cancelRunRef.current) return false;
           setCountdownValue(sec);
+          playCountdownBeep(sec === 1, settings.soundEffectsEnabled);
           await sleep(1000);
         }
       }
@@ -871,6 +888,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       setCountdownValue(null);
 
       triggerScreenFlash();
+      playShutterSound(settings.soundEffectsEnabled);
 
       const photo = captureFrameFromVideo();
       if (!photo) return false;
@@ -878,10 +896,11 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       onCaptureSlot(slotIndex, photo);
       return true;
     },
-    [captureFrameFromVideo, onCaptureSlot, timerSeconds, triggerScreenFlash],
+    [captureFrameFromVideo, onCaptureSlot, settings.soundEffectsEnabled, timerSeconds, triggerScreenFlash],
   );
 
   const handleStartCapture = async () => {
+    unlockAudio();
     if (!cameraReady || isCapturingSequence) return;
 
     setActivePopover(null);
@@ -890,30 +909,21 @@ export const CameraStage: React.FC<CameraStageProps> = ({
     setIsCapturingSequence(true);
 
     try {
-      if (retakeTargetIndex !== null) {
-        await runSingleCountdownAndCapture(
-          retakeTargetIndex,
-          `Retake Pose ${retakeTargetIndex + 1}`,
-        );
-        return;
-      }
-
-      const pendingIndices: number[] = [];
-      for (let i = 0; i < layout.slotCount; i++) {
-        if (!slots[i]) pendingIndices.push(i);
-      }
-
-      const targets =
-        pendingIndices.length > 0
-          ? pendingIndices
-          : Array.from({ length: layout.slotCount }, (_, i) => i);
+      const targets = resolveCaptureTargets(
+        slots,
+        layout.slotCount,
+        retakeTargetIndex,
+        currentCaptureMode,
+      );
 
       for (let idx = 0; idx < targets.length; idx++) {
         if (cancelRunRef.current) break;
         const slotIndex = targets[idx];
         const ok = await runSingleCountdownAndCapture(
           slotIndex,
-          `Pose ${slotIndex + 1} dari ${layout.slotCount}`,
+          retakeTargetIndex !== null
+            ? `Retake Pose ${slotIndex + 1}`
+            : `Pose ${slotIndex + 1} dari ${layout.slotCount}`,
         );
         if (!ok || cancelRunRef.current) break;
 
@@ -1203,6 +1213,23 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               }`}
             >
               <FlipHorizontal2 className="w-4 h-4" />
+            </button>
+
+            {/* Quick Capture Mode Toggle (Auto vs Manual) */}
+            <button
+              type="button"
+              onClick={() => setCurrentCaptureMode((m) => (m === 'auto' ? 'manual' : 'auto'))}
+              aria-label={currentCaptureMode === 'auto' ? 'Mode Otomatis Beruntun (Klik untuk ganti ke Manual)' : 'Mode Manual Per Pose (Klik untuk ganti ke Otomatis)'}
+              title={currentCaptureMode === 'auto' ? 'Mode Otomatis: Jepret seluruh pose beruntun' : 'Mode Manual: Jepret 1 pose per sentuhan'}
+              className={`min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2 sm:px-2.5 rounded-xl border flex items-center justify-center gap-1 transition ${
+                currentCaptureMode === 'auto'
+                  ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
+                  : 'bg-amber-600 text-white border-amber-700 shadow-xs'
+              }`}
+            >
+              <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
+                {currentCaptureMode === 'auto' ? 'Auto' : 'Manual'}
+              </span>
             </button>
 
             <button

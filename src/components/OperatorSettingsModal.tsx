@@ -9,12 +9,15 @@ import {
   HardDrive,
   Image as ImageIcon,
   Loader2,
+  Lock,
   RefreshCw,
   RotateCcw,
   Share2,
   Sparkles,
   Trash2,
   Upload,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type {
@@ -67,6 +70,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
   const [activeTab, setActiveTab] = useState<OperatorSettingsTab>(initialTab);
   const [draft, setDraft] = useState<OperatorSettings>(settings);
   const [showApiKey, setShowApiKey] = useState<boolean>(false);
+  const [showPin, setShowPin] = useState<boolean>(false);
   const [savedToast, setSavedToast] = useState<boolean>(false);
   const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
@@ -787,6 +791,137 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                 <p className="text-xs text-zinc-500">
                   Mendukung DSLR / Mirrorless via HDMI Capture Card atau Webcam Utility. Mirror otomatis dimatikan saat kamera belakang atau DSLR dipilih.
                 </p>
+              </div>
+
+              {/* Mode Pengambilan Foto Default (Auto vs Manual) */}
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col gap-2.5">
+                <span className="text-sm font-semibold text-zinc-900">
+                  Mode Pengambilan Foto Default
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDraft((d) => ({ ...d, captureMode: 'auto' }))}
+                    className={`min-h-[46px] p-3 rounded-xl border text-left transition flex flex-col justify-center ${
+                      draft.captureMode === 'auto'
+                        ? 'bg-zinc-900 border-zinc-900 text-white shadow-xs'
+                        : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <span className={`text-xs font-semibold ${draft.captureMode === 'auto' ? 'text-white' : 'text-zinc-900'}`}>
+                      Otomatis Beruntun
+                    </span>
+                    <span className={`text-[10px] ${draft.captureMode === 'auto' ? 'text-zinc-300' : 'text-zinc-500'}`}>
+                      1x tekan shutter untuk seluruh pose
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDraft((d) => ({ ...d, captureMode: 'manual' }))}
+                    className={`min-h-[46px] p-3 rounded-xl border text-left transition flex flex-col justify-center ${
+                      draft.captureMode === 'manual'
+                        ? 'bg-zinc-900 border-zinc-900 text-white shadow-xs'
+                        : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
+                    }`}
+                  >
+                    <span className={`text-xs font-semibold ${draft.captureMode === 'manual' ? 'text-white' : 'text-zinc-900'}`}>
+                      Manual Per Pose
+                    </span>
+                    <span className={`text-[10px] ${draft.captureMode === 'manual' ? 'text-zinc-300' : 'text-zinc-500'}`}>
+                      Jepret 1 pose lalu siap lagi di live camera
+                    </span>
+                  </button>
+                </div>
+                <p className="text-xs text-zinc-500">
+                  Mode ini juga dapat diganti langsung secara cepat lewat tombol toggle di layar kamera.
+                </p>
+              </div>
+
+              {/* Suara Nada Jepret & Hitung Mundur */}
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4">
+                <label className="flex items-center justify-between gap-3 cursor-pointer">
+                  <div className="flex items-center gap-3">
+                    <div className="w-9 h-9 rounded-xl bg-zinc-100 flex items-center justify-center text-zinc-700 shrink-0">
+                      {draft.soundEffectsEnabled ? (
+                        <Volume2 className="w-4 h-4 text-zinc-900" />
+                      ) : (
+                        <VolumeX className="w-4 h-4 text-zinc-400" />
+                      )}
+                    </div>
+                    <div>
+                      <span className="text-sm font-semibold text-zinc-900 block">
+                        Suara Nada Jepret & Hitung Mundur
+                      </span>
+                      <p className="text-xs text-zinc-500">
+                        Klik mekanik shutter DSLR & beep hitung mundur (Web Audio API offline tanpa jeda).
+                      </p>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={draft.soundEffectsEnabled}
+                    onChange={(e) =>
+                      setDraft((d) => ({
+                        ...d,
+                        soundEffectsEnabled: e.target.checked,
+                      }))
+                    }
+                    className="w-5 h-5 accent-rose-600 shrink-0 cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              {/* Keamanan Operator (PIN / Password) */}
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col gap-2.5">
+                <div className="flex items-center gap-2">
+                  <Lock className="w-4 h-4 text-zinc-700" />
+                  <label
+                    htmlFor="operator-pin-input"
+                    className="text-sm font-semibold text-zinc-900"
+                  >
+                    Keamanan Operator (PIN / Password)
+                  </label>
+                </div>
+                <div className="relative">
+                  <input
+                    id="operator-pin-input"
+                    type={showPin ? 'text' : 'password'}
+                    maxLength={20}
+                    value={draft.operatorPin}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, operatorPin: e.target.value }))
+                    }
+                    placeholder="Kosongkan jika tidak ingin dikunci (bebas)"
+                    className="w-full min-h-[46px] pl-3.5 pr-11 rounded-xl bg-white border border-zinc-300 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPin((prev) => !prev)}
+                    aria-label={showPin ? 'Sembunyikan PIN' : 'Lihat PIN'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-700 p-1"
+                  >
+                    {showPin ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between text-xs text-zinc-500">
+                  <span>
+                    Jika diisi, modal verifikasi PIN akan muncul saat membuka Pengaturan atau tombol Operator.
+                  </span>
+                  {draft.operatorPin.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, operatorPin: '' }))}
+                      className="text-rose-600 hover:text-rose-700 font-medium whitespace-nowrap ml-2"
+                    >
+                      Hapus PIN
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-1">
