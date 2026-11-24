@@ -9,6 +9,7 @@ import {
   ImagePlus,
   Layers,
   LayoutGrid,
+  Loader2,
   Maximize2,
   Minimize2,
   RefreshCw,
@@ -41,7 +42,7 @@ import { VisionEffectsService } from '../services/visionEffectsService';
 import { compositeCameraFrame } from '../utils/liveEffectsRenderer';
 import {
   buildCombinedFilterCss,
-  computeVideoCropForViewfinderBox,
+  computeCoverCrop,
   computeViewfinderMaskBox,
   FILTER_SPECS,
   getLayoutSlotAspectRatio,
@@ -241,16 +242,55 @@ export const CameraStage: React.FC<CameraStageProps> = ({
     return () => window.removeEventListener('resize', updateSize);
   }, []);
 
-  // Compute safe dynamic viewfinder mask box so it never touches Top/Side/Bottom HUD
-  const maskBox = useMemo(() => {
-    const isMobile = viewportSize.w < 640;
-    return computeViewfinderMaskBox(viewportSize.w, viewportSize.h, slotAspect.ratio, {
-      top: isMobile ? 104 : 112,
-      bottom: isMobile ? 124 : 130,
-      left: isMobile ? 20 : 92,
-      right: isMobile ? 78 : 104,
+  // Middle viewfinder area measurement & auto-fitting aspect-ratio dimensions
+  const middleAreaRef = useRef<HTMLDivElement | null>(null);
+  const [middleAreaSize, setMiddleAreaSize] = useState<{ w: number; h: number }>({
+    w: typeof window !== 'undefined' ? window.innerWidth : 400,
+    h: typeof window !== 'undefined' ? window.innerHeight * 0.6 : 400,
+  });
+
+  useEffect(() => {
+    const el = middleAreaRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      if (el.clientWidth > 0 && el.clientHeight > 0) {
+        setMiddleAreaSize({ w: el.clientWidth, h: el.clientHeight });
+      }
+    };
+    updateSize();
+
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width > 0 && height > 0) {
+          setMiddleAreaSize({ w: Math.round(width), h: Math.round(height) });
+        }
+      }
     });
-  }, [viewportSize, slotAspect.ratio]);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Compute safe dynamic viewfinder dimensions so it strictly fits free vertical/horizontal flex space
+  const viewfinderDimensions = useMemo(() => {
+    const isLandscape = viewportSize.w >= 768 && viewportSize.w >= viewportSize.h;
+    const maxW = Math.max(120, middleAreaSize.w - (isLandscape ? 100 : 20));
+    const maxH = Math.max(120, middleAreaSize.h - 38);
+
+    let w = maxW;
+    let h = w / slotAspect.ratio;
+
+    if (h > maxH) {
+      h = maxH;
+      w = h * slotAspect.ratio;
+    }
+
+    return {
+      w: Math.round(w),
+      h: Math.round(h),
+    };
+  }, [middleAreaSize, slotAspect.ratio, viewportSize]);
 
   const stopStream = useCallback(() => {
     if (streamRef.current) {
@@ -606,8 +646,8 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           infCtx.drawImage(video, 0, 0, infW, infH);
 
           if (selectedBackground !== 'none') {
-            const success = service.segmentVideoToCanvas(video, timeMs, maskCanvas);
-            hasValidMaskRef.current = success;
+            const seg = service.segmentVideoToCanvas(video, timeMs, maskCanvas);
+            hasValidMaskRef.current = seg.success && seg.personCoverage >= 0.02;
           } else {
             hasValidMaskRef.current = false;
           }
@@ -777,13 +817,11 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         ? compositeCanvasRef.current.height
         : video.videoHeight;
 
-    const crop = computeVideoCropForViewfinderBox(
+    const crop = computeCoverCrop(
       sourceWidth,
       sourceHeight,
-      viewportSize.w,
-      viewportSize.h,
-      maskBox,
-      mirrored,
+      viewfinderDimensions.w,
+      viewfinderDimensions.h,
     );
 
     const canvas = document.createElement('canvas');
@@ -813,7 +851,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       source: 'camera',
       capturedAt: Date.now(),
     };
-  }, [effectsActive, filterId, maskBox, mirrored, softwareExposureEv, viewportSize.h, viewportSize.w]);
+  }, [effectsActive, filterId, mirrored, softwareExposureEv, viewfinderDimensions.h, viewfinderDimensions.w]);
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -923,16 +961,94 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   const sliderStep = hwExposureCaps ? hwExposureCaps.step : 0.1;
 
   // Smartly place vertical sun slider to left of focus reticle if tapped near right edge
-  const placeSliderOnLeft = focusOverlay ? focusOverlay.x > viewportSize.w - 140 : false;
+  const placeSliderOnLeft = focusOverlay ? focusOverlay.x > viewfinderDimensions.w - 110 : false;
   const latestCapturedSlot = [...slots].reverse().find(Boolean) ?? null;
   const brandTitle = settings.eventTitle.trim() || 'LensaBooth';
+
+  const renderToolButton = (
+    id: 'layout' | 'frame' | 'timer' | 'filter' | 'background' | 'ar-effect',
+    icon: React.ReactNode,
+    label: string,
+    isActive: boolean,
+    isMobile = false,
+  ) => (
+    <button
+      key={id}
+      type="button"
+      onClick={() => togglePopover(id)}
+      aria-label={`Pilih ${label}`}
+      aria-expanded={activePopover === id}
+      className={`${
+        isMobile ? 'flex-1 min-w-[48px] h-12' : 'w-[52px] min-h-[52px]'
+      } shrink-0 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition ${
+        isActive ? accent.activeGlass : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
+      }`}
+    >
+      {icon}
+      <span className="text-[10px] font-medium leading-none">{label}</span>
+    </button>
+  );
+
+  const renderAllToolButtons = (isMobile: boolean) => [
+    renderToolButton(
+      'layout',
+      <LayoutGrid className="w-4 h-4" />,
+      'Layout',
+      activePopover === 'layout',
+      isMobile,
+    ),
+    renderToolButton(
+      'frame',
+      <Frame className="w-4 h-4" />,
+      'Frame',
+      activePopover === 'frame',
+      isMobile,
+    ),
+    renderToolButton(
+      'timer',
+      <Timer className="w-4 h-4" />,
+      timerSeconds === 0 ? 'Off' : `${timerSeconds}d`,
+      activePopover === 'timer',
+      isMobile,
+    ),
+    renderToolButton(
+      'filter',
+      <Contrast className="w-4 h-4" />,
+      'Filter',
+      activePopover === 'filter' || filterId !== 'normal',
+      isMobile,
+    ),
+    renderToolButton(
+      'background',
+      <Sparkles className="w-4 h-4" />,
+      'BG AI',
+      activePopover === 'background' || selectedBackground !== 'none',
+      isMobile,
+    ),
+    renderToolButton(
+      'ar-effect',
+      <Smile className="w-4 h-4" />,
+      'AR',
+      activePopover === 'ar-effect' || selectedArEffect !== 'none',
+      isMobile,
+    ),
+  ];
 
   return (
     <section
       ref={stageRef}
       aria-label="Kamera Photobooth Fullscreen"
       data-testid="fullscreen-camera-stage"
-      className="relative h-dvh w-screen overflow-hidden bg-[#F7F8FA] text-zinc-900 select-none"
+      style={
+        settings.cameraScreenWallpaperDataUrl
+          ? {
+              backgroundImage: `url(${settings.cameraScreenWallpaperDataUrl})`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          : undefined
+      }
+      className="flex flex-col h-[100dvh] w-full overflow-hidden justify-between pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-[#F3F4F6] text-zinc-900 select-none relative"
     >
       {/* Hidden file input for manual photo upload / camera fallback */}
       <input
@@ -957,243 +1073,10 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         />
       )}
 
-      {/* 1. FULL-VIEWPORT LIVE CAMERA VIDEO LAYER (with tap-to-focus) */}
-      <div
-        onClick={handleStageTap}
-        data-testid="camera-tap-surface"
-        className="absolute inset-0 z-0 cursor-crosshair"
-      >
-        {cameraEnabled && !cameraError ? (
-          <>
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              data-testid="live-camera-video"
-              style={{
-                filter: liveFilterCss,
-                transform: mirrored ? 'scaleX(-1)' : 'none',
-                opacity: effectsActive ? 0 : 1,
-              }}
-              className={`w-full h-full ${
-                viewfinderMode === 'fit' ? 'object-contain' : 'object-cover'
-              } transition-[filter] duration-150`}
-            />
-            {effectsActive && (
-              <canvas
-                ref={compositeCanvasRef}
-                data-testid="live-composite-canvas"
-                style={{
-                  filter: liveFilterCss,
-                  transform: mirrored ? 'scaleX(-1)' : 'none',
-                }}
-                className={`absolute inset-0 w-full h-full ${
-                  viewfinderMode === 'fit' ? 'object-contain' : 'object-cover'
-                } transition-[filter] duration-150`}
-              />
-            )}
-          </>
-        ) : (
-          <div
-            className="w-full h-full bg-[#F3F4F6]"
-            aria-hidden="true"
-          />
-        )}
-      </div>
-
-      {/* 2. DYNAMIC ASPECT-RATIO VIEWFINDER MASK (100% matching 1 strip slot ratio) */}
-      <div
-        aria-hidden="true"
-        data-testid="viewfinder-crop-frame"
-        data-layout-id={layoutId}
-        data-aspect-ratio={slotAspect.ratio.toFixed(3)}
-        style={{
-          left: `${maskBox.x}px`,
-          top: `${maskBox.y}px`,
-          width: `${maskBox.width}px`,
-          height: `${maskBox.height}px`,
-          boxShadow: '0 0 0 9999px rgba(247, 248, 250, 0.72)',
-        }}
-        className="absolute z-10 pointer-events-none rounded-2xl transition-[left,top,width,height] duration-200 ease-out"
-      >
-        {/* Subtle hairline outline */}
-        <div className="absolute inset-0 rounded-2xl border border-zinc-400/35" />
-
-        {/* Subtle rule-of-thirds composition hairlines */}
-        <div className="absolute inset-y-0 left-1/3 w-px bg-zinc-900/10" />
-        <div className="absolute inset-y-0 left-2/3 w-px bg-zinc-900/10" />
-        <div className="absolute inset-x-0 top-1/3 h-px bg-zinc-900/10" />
-        <div className="absolute inset-x-0 top-2/3 h-px bg-zinc-900/10" />
-
-        {/* Precision corner brackets in theme accent color */}
-        <span
-          className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-[2.5px] border-l-[2.5px] rounded-tl-xl"
-          style={{ borderColor: accent.bracketColor }}
-        />
-        <span
-          className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-[2.5px] border-r-[2.5px] rounded-tr-xl"
-          style={{ borderColor: accent.bracketColor }}
-        />
-        <span
-          className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-[2.5px] border-l-[2.5px] rounded-bl-xl"
-          style={{ borderColor: accent.bracketColor }}
-        />
-        <span
-          className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-[2.5px] border-r-[2.5px] rounded-br-xl"
-          style={{ borderColor: accent.bracketColor }}
-        />
-
-        {/* Subtle area print framing label above crop frame - safe from top bar collision */}
-        <div className="absolute -top-7 inset-x-0 flex items-center justify-between text-[11px] text-zinc-600 font-medium px-1 tabular-nums">
-          <span className="truncate">
-            Area Cetak · {layout.name} ({slotAspect.ratioLabel})
-          </span>
-          {Math.abs(exposureValue) >= 0.05 && (
-            <span className="font-mono text-zinc-900 font-semibold shrink-0 ml-2">
-              EV {exposureValue > 0 ? `+${exposureValue.toFixed(1)}` : exposureValue.toFixed(1)}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Camera unavailable / disabled centered frosted glass prompt inside viewfinder */}
-      {(!cameraEnabled || cameraError) && (
-        <div
-          style={{
-            left: `${maskBox.x}px`,
-            top: `${maskBox.y}px`,
-            width: `${maskBox.width}px`,
-            height: `${maskBox.height}px`,
-          }}
-          className="absolute z-20 flex items-center justify-center p-4 pointer-events-none"
-        >
-          <div className="pointer-events-auto max-w-xs w-full backdrop-blur-md bg-white/95 border border-zinc-200/90 rounded-2xl p-5 text-center shadow-lg flex flex-col items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center">
-              <CameraOff className="w-5 h-5 text-zinc-600" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-900">
-                {cameraEnabled ? 'Kamera Tidak Tersedia' : 'Kamera Dimatikan'}
-              </h2>
-              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
-                {cameraError ??
-                  'Nyalakan kamera atau unggah foto langsung dari galeri perangkat.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 w-full">
-              <button
-                type="button"
-                onClick={() => triggerUploadDialog(retakeTargetIndex ?? undefined)}
-                className={`min-h-[44px] px-4 rounded-xl ${accent.buttonBg} ${accent.buttonText} text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap`}
-              >
-                <ImagePlus className="w-4 h-4" />
-                <span>Upload Foto</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setCameraEnabled(true)}
-                className="min-h-[44px] px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap"
-              >
-                <Camera className="w-4 h-4" />
-                <span>Aktifkan</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. TAP-TO-FOCUS RETICLE & VERTICAL SUN EXPOSURE SLIDER (auto-hides after 3s) */}
-      {focusOverlay && (
-        <div
-          key={focusOverlay.key}
-          data-testid="tap-focus-overlay"
-          style={{
-            left: `${focusOverlay.x}px`,
-            top: `${focusOverlay.y}px`,
-          }}
-          onClick={(e) => e.stopPropagation()}
-          className="absolute z-25 pointer-events-auto animate-focus-reticle"
-        >
-          {/* Focus Square / Circle Reticle */}
-          <div
-            className="w-20 h-20 rounded-2xl border-2 relative flex items-center justify-center pointer-events-none shadow-[0_0_24px_rgba(0,0,0,0.18)]"
-            style={{ borderColor: accent.focusReticle }}
-          >
-            <span
-              className="w-2 h-2 rounded-full"
-              style={{ backgroundColor: accent.focusReticle }}
-            />
-          </div>
-
-          {/* Vertical Sun Exposure Control beside Reticle */}
-          <div
-            data-testid="exposure-slider-panel"
-            className={`absolute top-1/2 -translate-y-1/2 ${
-              placeSliderOnLeft ? '-left-14' : '-right-14'
-            } backdrop-blur-md bg-white/95 border border-zinc-200 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-2 shadow-lg`}
-          >
-            <button
-              type="button"
-              onClick={() => applyExposureCompensation(0)}
-              aria-label="Reset Kecerahan Exposure ke 0"
-              title="Reset Exposure (0 EV)"
-              className="w-7 h-7 rounded-lg hover:bg-zinc-100 flex items-center justify-center transition"
-              style={{ color: accent.sliderAccent }}
-            >
-              <Sun className="w-4 h-4" />
-            </button>
-
-            <div className="h-28 w-7 flex items-center justify-center">
-              <input
-                type="range"
-                aria-label="Kontrol Kecerahan Exposure"
-                data-testid="exposure-range-input"
-                min={sliderMin}
-                max={sliderMax}
-                step={sliderStep}
-                value={exposureValue}
-                onChange={(e) => applyExposureCompensation(parseFloat(e.target.value))}
-                style={{
-                  accentColor: accent.sliderAccent,
-                }}
-                className="w-28 h-2 -rotate-90 cursor-pointer"
-              />
-            </div>
-
-            <span className="text-[10px] font-mono text-zinc-600 font-semibold tabular-nums">
-              {exposureValue > 0 ? `+${exposureValue.toFixed(1)}` : exposureValue.toFixed(1)}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* 4. BIG CENTER COUNTDOWN OVERLAY */}
-      {(countdownValue !== null || activePoseLabel) && (
-        <div
-          aria-live="assertive"
-          className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-white/20 pointer-events-none select-none"
-        >
-          {activePoseLabel && (
-            <p className="text-sm sm:text-base font-semibold tracking-wide text-zinc-900 backdrop-blur-md bg-white/95 border border-zinc-200 px-4 py-1.5 rounded-xl mb-3 shadow-md">
-              {activePoseLabel}
-            </p>
-          )}
-          {countdownValue !== null && (
-            <div
-              key={countdownValue}
-              className="font-mono font-bold text-zinc-900 text-[7.5rem] sm:text-[9.5rem] leading-none tabular-nums drop-shadow-[0_4px_16px_rgba(0,0,0,0.18)] animate-countdown-pop"
-            >
-              {countdownValue}
-            </div>
-          )}
-        </div>
-      )}
-
       {/* Retake target helper banner */}
       {retakeTargetIndex !== null && !isCapturingSequence && (
-        <div className="absolute top-[74px] inset-x-4 z-25 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto backdrop-blur-md bg-white/95 border border-rose-300 text-zinc-800 text-xs font-medium px-3.5 py-2 rounded-xl flex items-center gap-3 shadow-md">
+        <div className="absolute top-16 inset-x-4 z-30 flex justify-center pointer-events-none">
+          <div className="pointer-events-auto backdrop-blur-md bg-white/95 border border-rose-300 text-zinc-800 text-xs font-medium px-3.5 py-1.5 rounded-xl flex items-center gap-3 shadow-md">
             <span>Mode Retake Pose {retakeTargetIndex + 1}</span>
             <button
               type="button"
@@ -1206,81 +1089,65 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         </div>
       )}
 
-      {/* 5. TOP FLOATING FROSTED GLASS BAR */}
-      <header className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-5 z-20 pointer-events-none">
-        <div className="pointer-events-auto backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-2.5 sm:px-4 h-[58px] flex items-center justify-between gap-2 sm:gap-4 shadow-sm">
-          {/* Left: Event Branding (Logo + Event Title) */}
-          <button
-            type="button"
-            onClick={() => {
-              if (settings.attractScreenEnabled && onShowAttractScreen) {
-                onShowAttractScreen();
+      {/* 1. TOP BAR ADAPTIF (Header dalam aliran flex) */}
+      <header className="shrink-0 w-full px-3 pt-2 sm:px-5 sm:pt-3 z-20">
+        <div className="backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl p-2 sm:px-4 sm:py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-4 shadow-sm">
+          {/* Top Row / Left: Brand & Status Badge */}
+          <div className="flex items-center justify-between gap-2 min-w-0 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => {
+                if (settings.attractScreenEnabled && onShowAttractScreen) {
+                  onShowAttractScreen();
+                }
+              }}
+              aria-label={
+                settings.attractScreenEnabled
+                  ? `Kembali ke Layar Sambutan ${brandTitle}`
+                  : brandTitle
               }
-            }}
-            aria-label={
-              settings.attractScreenEnabled
-                ? `Kembali ke Layar Sambutan ${brandTitle}`
-                : brandTitle
-            }
-            className="flex items-center gap-2.5 min-w-0 text-left group"
-          >
-            {settings.eventLogoDataUrl && (
-              <img
-                src={settings.eventLogoDataUrl}
-                alt={`Logo ${brandTitle}`}
-                referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-xl object-cover border border-zinc-200 shrink-0"
-              />
-            )}
-            <div className="min-w-0">
-              <p
-                data-testid="topbar-event-title"
-                className="font-serif text-sm sm:text-base font-semibold tracking-tight text-zinc-900 truncate max-w-[140px] sm:max-w-[260px]"
-              >
-                {brandTitle}
-              </p>
-              {settings.eventSubtitle && (
-                <p className="hidden md:block text-[11px] text-zinc-500 truncate max-w-[240px]">
-                  {settings.eventSubtitle}
-                </p>
+              className="flex items-center gap-2 min-w-0 text-left group"
+            >
+              {settings.eventLogoDataUrl && (
+                <img
+                  src={settings.eventLogoDataUrl}
+                  alt={`Logo ${brandTitle}`}
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl object-cover border border-zinc-200 shrink-0"
+                />
               )}
-            </div>
-          </button>
+              <div className="min-w-0">
+                <p
+                  data-testid="topbar-event-title"
+                  className="font-serif text-sm sm:text-base font-bold tracking-tight text-zinc-900 truncate max-w-[180px] sm:max-w-[280px]"
+                >
+                  {brandTitle}
+                </p>
+                {settings.eventSubtitle && (
+                  <p className="hidden md:block text-[11px] text-zinc-500 truncate max-w-[240px]">
+                    {settings.eventSubtitle}
+                  </p>
+                )}
+              </div>
+            </button>
 
-          {/* Center: Clean Strip & Pose Progress Status */}
-          <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-600 tabular-nums whitespace-nowrap shrink-0">
-            <span className="font-semibold text-zinc-900" data-testid="strip-progress-label">
-              Strip {currentStripNumber}/{totalStrips}
-            </span>
-            <span aria-hidden="true" className="text-zinc-300">
-              ·
-            </span>
-            <span className="text-zinc-600">
-              {filledCount}/{layout.slotCount} Pose
-            </span>
-            <span aria-hidden="true" className="text-zinc-300 hidden lg:inline">
-              ·
-            </span>
-            <span className="text-zinc-500 hidden lg:inline">{filterSpec.name}</span>
+            {/* Status Badge */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100 border border-zinc-200/80 text-[11px] sm:text-xs font-semibold text-zinc-800 tabular-nums shrink-0">
+              <span data-testid="strip-progress-label">Strip {currentStripNumber}/{totalStrips}</span>
+              <span className="text-zinc-300">·</span>
+              <span className="text-zinc-600">{filledCount}/{layout.slotCount} Pose</span>
+            </div>
           </div>
 
-          {/* Right: Quick Camera / Flip / Mirror / Operator Gear Icon Controls */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* Mobile compact strip indicator */}
-            <span
-              className="sm:hidden text-[11px] font-semibold text-zinc-900 tabular-nums mr-1 whitespace-nowrap"
-              data-testid="strip-progress-mobile"
-            >
-              {currentStripNumber}/{totalStrips}
-            </span>
-
+          {/* Quick Action Buttons (Kamera, Wide/Fit, Flip, Mirror, Pengaturan) */}
+          <div className="flex items-center justify-end sm:justify-start gap-1 sm:gap-1.5 shrink-0 w-full sm:w-auto pt-1 sm:pt-0 border-t sm:border-t-0 border-zinc-100">
             <button
               type="button"
               onClick={() => togglePopover('camera')}
               aria-label="Pilih Sumber Kamera atau DSLR"
               aria-expanded={activePopover === 'camera'}
               title={selectedDeviceInfo ? selectedDeviceInfo.label : 'Sumber Kamera (HP / DSLR)'}
-              className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium transition ${
+              className={`min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium transition ${
                 activePopover === 'camera' || selectedDeviceInfo
                   ? accent.activeGlass
                   : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
@@ -1297,7 +1164,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               onClick={() => setViewfinderMode((m) => (m === 'wide' ? 'fit' : 'wide'))}
               aria-label={viewfinderMode === 'wide' ? 'Mode Wide (Lega)' : 'Mode Fit (Sensor Penuh)'}
               title={viewfinderMode === 'wide' ? 'Mode Wide (Lega)' : 'Mode Fit (Sensor Penuh)'}
-              className={`min-w-[44px] min-h-[44px] px-2 rounded-xl border flex items-center justify-center gap-1 text-xs font-medium transition ${
+              className={`min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] px-2.5 rounded-xl border flex items-center justify-center gap-1 text-xs font-medium transition ${
                 viewfinderMode === 'wide'
                   ? 'bg-zinc-900 text-white border-zinc-900 shadow-sm'
                   : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
@@ -1318,7 +1185,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               onClick={handleFlipCamera}
               aria-label="Flip Kamera Depan atau Belakang"
               title="Flip Kamera"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/80 text-zinc-800 flex items-center justify-center transition"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/80 text-zinc-800 flex items-center justify-center transition"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -1329,7 +1196,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               aria-label={mirrored ? 'Matikan Mirror' : 'Aktifkan Mirror'}
               aria-pressed={mirrored}
               title={mirrored ? 'Mirror Aktif' : 'Mirror Mati'}
-              className={`min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center transition ${
+              className={`min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] rounded-xl border flex items-center justify-center transition ${
                 mirrored
                   ? accent.activeGlass
                   : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
@@ -1346,7 +1213,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               }}
               aria-label="Buka Pengaturan Operator"
               title="Pengaturan Operator"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/80 text-zinc-800 flex items-center justify-center transition"
+              className="min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/80 text-zinc-800 flex items-center justify-center transition"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -1354,109 +1221,264 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         </div>
       </header>
 
-      {/* 6. SIDE FLOATING FROSTED GLASS TOOL RAIL (Layout, Frame, Timer, Filter) */}
-      <aside
-        aria-label="Kontrol Cepat Kamera"
-        className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20"
+      {/* 2. AREA VIEWFINDER TENGAH (Anti-Overlap Flex) */}
+      <main
+        ref={middleAreaRef}
+        className="flex-1 min-h-0 w-full flex items-center justify-center px-3 py-1 relative overflow-hidden"
       >
-        <div className="backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-800 rounded-2xl p-1.5 flex flex-col gap-1.5 shadow-sm">
-          <button
-            type="button"
-            onClick={() => togglePopover('layout')}
-            aria-label="Pilih Layout Strip"
-            aria-expanded={activePopover === 'layout'}
-            className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
-              activePopover === 'layout'
-                ? accent.activeGlass
-                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
-            }`}
-          >
-            <LayoutGrid className="w-4 h-4" />
-            <span className="text-[10px] font-medium leading-none">Layout</span>
-          </button>
+        <div className="flex flex-row items-center justify-center gap-3.5 max-w-full max-h-full">
+          {/* Centered Viewfinder Column */}
+          <div className="flex flex-col items-center justify-center">
+            {/* Safe Area Print Framing Label above Viewfinder */}
+            <div
+              style={{ width: `${viewfinderDimensions.w}px` }}
+              className="flex items-center justify-between text-[11px] text-zinc-600 font-medium px-1 mb-1.5 tabular-nums pointer-events-none select-none"
+            >
+              <span className="truncate">
+                Area Cetak · {layout.name} ({slotAspect.ratioLabel})
+              </span>
+              {Math.abs(exposureValue) >= 0.05 && (
+                <span className="font-mono text-zinc-900 font-semibold shrink-0 ml-2">
+                  EV {exposureValue > 0 ? `+${exposureValue.toFixed(1)}` : exposureValue.toFixed(1)}
+                </span>
+              )}
+            </div>
 
-          <button
-            type="button"
-            onClick={() => togglePopover('frame')}
-            aria-label="Pilih Template Frame"
-            aria-expanded={activePopover === 'frame'}
-            className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
-              activePopover === 'frame'
-                ? accent.activeGlass
-                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
-            }`}
-          >
-            <Frame className="w-4 h-4" />
-            <span className="text-[10px] font-medium leading-none">Frame</span>
-          </button>
+            {/* Viewfinder Container */}
+            <div
+              data-testid="viewfinder-crop-frame"
+              data-layout-id={layoutId}
+              data-aspect-ratio={slotAspect.ratio.toFixed(3)}
+              onClick={handleStageTap}
+              style={{
+                width: `${viewfinderDimensions.w}px`,
+                height: `${viewfinderDimensions.h}px`,
+              }}
+              className="relative rounded-2xl overflow-hidden shadow-md border-2 border-zinc-300/80 bg-black cursor-crosshair shrink-0 transition-[width,height] duration-150 ease-out"
+            >
+              <div
+                data-testid="camera-tap-surface"
+                className="relative w-full h-full overflow-hidden"
+              >
+                {cameraEnabled && !cameraError ? (
+                  <>
+                    <video
+                      ref={videoRef}
+                      autoPlay
+                      playsInline
+                      muted
+                      data-testid="live-camera-video"
+                      style={{
+                        filter: liveFilterCss,
+                        transform: mirrored ? 'scaleX(-1)' : 'none',
+                        opacity: effectsActive ? 0 : 1,
+                      }}
+                      className={`w-full h-full ${
+                        viewfinderMode === 'fit' ? 'object-contain' : 'object-cover'
+                      } transition-[filter] duration-150`}
+                    />
+                    {effectsActive && (
+                      <canvas
+                        ref={compositeCanvasRef}
+                        data-testid="live-composite-canvas"
+                        style={{
+                          filter: liveFilterCss,
+                          transform: mirrored ? 'scaleX(-1)' : 'none',
+                        }}
+                        className={`absolute inset-0 w-full h-full ${
+                          viewfinderMode === 'fit' ? 'object-contain' : 'object-cover'
+                        } transition-[filter] duration-150`}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-zinc-900/95 text-white text-center">
+                    <div className="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center mb-2">
+                      <CameraOff className="w-5 h-5 text-zinc-300" />
+                    </div>
+                    <h2 className="text-sm font-semibold text-white">
+                      {cameraEnabled ? 'Kamera Tidak Tersedia' : 'Kamera Dimatikan'}
+                    </h2>
+                    <p className="text-xs text-zinc-300 mt-1 mb-3 max-w-xs leading-relaxed">
+                      {cameraError ?? 'Nyalakan kamera atau unggah foto langsung dari galeri perangkat.'}
+                    </p>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          triggerUploadDialog(retakeTargetIndex ?? undefined);
+                        }}
+                        className={`min-h-[44px] px-4 rounded-xl ${accent.buttonBg} ${accent.buttonText} text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap`}
+                      >
+                        <ImagePlus className="w-4 h-4" />
+                        <span>Upload Foto</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCameraEnabled(true);
+                        }}
+                        className="min-h-[44px] px-3.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/30 text-white text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap"
+                      >
+                        <Camera className="w-4 h-4" />
+                        <span>Aktifkan</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
 
-          <button
-            type="button"
-            onClick={() => togglePopover('timer')}
-            aria-label="Pilih Timer Hitung Mundur"
-            aria-expanded={activePopover === 'timer'}
-            className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
-              activePopover === 'timer'
-                ? accent.activeGlass
-                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
-            }`}
-          >
-            <Timer className="w-4 h-4" />
-            <span className="text-[10px] font-mono font-semibold leading-none tabular-nums">
-              {timerSeconds === 0 ? 'Off' : `${timerSeconds}d`}
-            </span>
-          </button>
+                {/* Subtle rule-of-thirds composition hairlines */}
+                <div className="absolute inset-y-0 left-1/3 w-px bg-white/20 pointer-events-none" />
+                <div className="absolute inset-y-0 left-2/3 w-px bg-white/20 pointer-events-none" />
+                <div className="absolute inset-x-0 top-1/3 h-px bg-white/20 pointer-events-none" />
+                <div className="absolute inset-x-0 top-2/3 h-px bg-white/20 pointer-events-none" />
 
-          <button
-            type="button"
-            onClick={() => togglePopover('filter')}
-            aria-label="Pilih Filter Warna"
-            aria-expanded={activePopover === 'filter'}
-            className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
-              activePopover === 'filter' || filterId !== 'normal'
-                ? accent.activeGlass
-                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
-            }`}
-          >
-            <Contrast className="w-4 h-4" />
-            <span className="text-[10px] font-medium leading-none">Filter</span>
-          </button>
+                {/* Precision corner brackets in theme accent color */}
+                <span
+                  className="absolute -top-0.5 -left-0.5 w-6 h-6 border-t-[2.5px] border-l-[2.5px] rounded-tl-xl pointer-events-none"
+                  style={{ borderColor: accent.bracketColor }}
+                />
+                <span
+                  className="absolute -top-0.5 -right-0.5 w-6 h-6 border-t-[2.5px] border-r-[2.5px] rounded-tr-xl pointer-events-none"
+                  style={{ borderColor: accent.bracketColor }}
+                />
+                <span
+                  className="absolute -bottom-0.5 -left-0.5 w-6 h-6 border-b-[2.5px] border-l-[2.5px] rounded-bl-xl pointer-events-none"
+                  style={{ borderColor: accent.bracketColor }}
+                />
+                <span
+                  className="absolute -bottom-0.5 -right-0.5 w-6 h-6 border-b-[2.5px] border-r-[2.5px] rounded-br-xl pointer-events-none"
+                  style={{ borderColor: accent.bracketColor }}
+                />
 
-          <button
-            type="button"
-            onClick={() => togglePopover('background')}
-            aria-label="Pilih Latar Belakang Virtual"
-            aria-expanded={activePopover === 'background'}
-            className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
-              activePopover === 'background' || selectedBackground !== 'none'
-                ? accent.activeGlass
-                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
-            }`}
-          >
-            <Sparkles className="w-4 h-4" />
-            <span className="text-[10px] font-medium leading-none">BG AI</span>
-          </button>
+                {/* Virtual Background Loading / Error Indicator Badge */}
+                {selectedBackground !== 'none' && visionLoadingState === 'loading' && (
+                  <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+                    <div className="backdrop-blur-md bg-black/60 border border-white/20 text-white text-xs px-3.5 py-1.5 rounded-full flex items-center gap-2 shadow-sm">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-amber-300" />
+                      <span>Memuat AI Background...</span>
+                    </div>
+                  </div>
+                )}
 
-          <button
-            type="button"
-            onClick={() => togglePopover('ar-effect')}
-            aria-label="Pilih Aksesoris Wajah AR"
-            aria-expanded={activePopover === 'ar-effect'}
-            className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
-              activePopover === 'ar-effect' || selectedArEffect !== 'none'
-                ? accent.activeGlass
-                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
-            }`}
+                {selectedBackground !== 'none' && visionLoadingState === 'error' && (
+                  <div className="absolute top-3 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+                    <div className="backdrop-blur-md bg-rose-950/80 border border-rose-500/40 text-rose-200 text-xs px-3.5 py-1.5 rounded-full flex items-center gap-1.5 shadow-sm">
+                      <span>Gagal memuat AI: {visionLoadingMessage || 'Periksa koneksi'}</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Tap-to-Focus Reticle & Vertical Sun Exposure Slider */}
+                {focusOverlay && (
+                  <div
+                    key={focusOverlay.key}
+                    data-testid="tap-focus-overlay"
+                    style={{
+                      left: `${focusOverlay.x}px`,
+                      top: `${focusOverlay.y}px`,
+                    }}
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute -translate-x-1/2 -translate-y-1/2 z-25 pointer-events-auto animate-focus-reticle"
+                  >
+                    <div
+                      className="w-16 h-16 rounded-2xl border-2 relative flex items-center justify-center pointer-events-none shadow-[0_0_20px_rgba(0,0,0,0.25)]"
+                      style={{ borderColor: accent.focusReticle }}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: accent.focusReticle }}
+                      />
+                    </div>
+
+                    <div
+                      data-testid="exposure-slider-panel"
+                      className={`absolute top-1/2 -translate-y-1/2 ${
+                        placeSliderOnLeft ? '-left-14' : '-right-14'
+                      } backdrop-blur-md bg-white/95 border border-zinc-200 rounded-2xl py-2 px-1.5 flex flex-col items-center gap-1.5 shadow-lg`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => applyExposureCompensation(0)}
+                        aria-label="Reset Kecerahan Exposure ke 0"
+                        title="Reset Exposure (0 EV)"
+                        className="w-6 h-6 rounded-lg hover:bg-zinc-100 flex items-center justify-center transition"
+                        style={{ color: accent.sliderAccent }}
+                      >
+                        <Sun className="w-3.5 h-3.5" />
+                      </button>
+
+                      <div className="h-24 w-6 flex items-center justify-center">
+                        <input
+                          type="range"
+                          aria-label="Kontrol Kecerahan Exposure"
+                          data-testid="exposure-range-input"
+                          min={sliderMin}
+                          max={sliderMax}
+                          step={sliderStep}
+                          value={exposureValue}
+                          onChange={(e) => applyExposureCompensation(parseFloat(e.target.value))}
+                          style={{
+                            accentColor: accent.sliderAccent,
+                          }}
+                          className="w-24 h-1.5 -rotate-90 cursor-pointer"
+                        />
+                      </div>
+
+                      <span className="text-[9px] font-mono text-zinc-600 font-semibold tabular-nums">
+                        {exposureValue > 0 ? `+${exposureValue.toFixed(1)}` : exposureValue.toFixed(1)}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Big Center Countdown Overlay */}
+                {(countdownValue !== null || activePoseLabel) && (
+                  <div
+                    aria-live="assertive"
+                    className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-black/20 pointer-events-none select-none"
+                  >
+                    {activePoseLabel && (
+                      <p className="text-xs sm:text-sm font-semibold tracking-wide text-zinc-900 backdrop-blur-md bg-white/95 border border-zinc-200 px-3.5 py-1.5 rounded-xl mb-2 shadow-md">
+                        {activePoseLabel}
+                      </p>
+                    )}
+                    {countdownValue !== null && (
+                      <div
+                        key={countdownValue}
+                        className="font-mono font-bold text-white text-[6rem] sm:text-[8rem] leading-none tabular-nums drop-shadow-[0_4px_16px_rgba(0,0,0,0.5)] animate-countdown-pop"
+                      >
+                        {countdownValue}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop / Tablet Landscape Vertical Side Rail */}
+          <aside
+            aria-label="Kontrol Cepat Kamera"
+            className="hidden md:flex flex-col gap-1.5 p-1.5 backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-800 rounded-2xl shadow-sm shrink-0"
           >
-            <Smile className="w-4 h-4" />
-            <span className="text-[10px] font-medium leading-none">AR</span>
-          </button>
+            {renderAllToolButtons(false)}
+          </aside>
         </div>
-      </aside>
+      </main>
 
-      {/* 7. BOTTOM FLOATING FROSTED GLASS DOCK (Strip Count Left — Big Shutter Center — Gallery/Upload Right) */}
-      <footer className="absolute bottom-3 inset-x-3 sm:bottom-5 sm:inset-x-6 z-20 pointer-events-none flex justify-center">
-        <div className="pointer-events-auto w-full max-w-xl backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shadow-md">
+      {/* 3. TOOLBAR EFEK (Horizontal Bar pada Mobile/Portrait) */}
+      <div className="md:hidden shrink-0 w-full px-2 pb-1.5 flex justify-center z-20">
+        <div className="w-full max-w-lg backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-800 rounded-2xl p-1 flex items-center justify-around gap-1 shadow-sm overflow-x-auto no-scrollbar">
+          {renderAllToolButtons(true)}
+        </div>
+      </div>
+
+      {/* 4. BOTTOM SHUTTER DOCK */}
+      <footer className="shrink-0 w-full px-3 pb-3 sm:px-6 sm:pb-4 z-20 flex justify-center">
+        <div className="w-full max-w-xl backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shadow-md">
           {/* Left: Session Strip Count Selector */}
           <button
             type="button"

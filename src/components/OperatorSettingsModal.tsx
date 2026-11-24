@@ -7,6 +7,7 @@ import {
   EyeOff,
   Film,
   HardDrive,
+  Image as ImageIcon,
   Loader2,
   RefreshCw,
   RotateCcw,
@@ -69,6 +70,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
   const [savedToast, setSavedToast] = useState<boolean>(false);
   const [logoUploadError, setLogoUploadError] = useState<string | null>(null);
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraBgInputRef = useRef<HTMLInputElement | null>(null);
+  const attractBgInputRef = useRef<HTMLInputElement | null>(null);
 
   // Backup history state
   const [sessions, setSessions] = useState<BackupSessionRecord[]>([]);
@@ -122,6 +125,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
       ...nextDraft,
       eventTitle: cleanedTitle,
       eventSubtitle: nextDraft.eventSubtitle.trim(),
+      eventDate: nextDraft.eventDate.trim(),
       studioDefaultCaption: nextDraft.syncEventCaptionToStrip
         ? cleanedTitle
         : nextDraft.studioDefaultCaption.trim() || cleanedTitle,
@@ -150,6 +154,28 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
       setLogoUploadError(
         err instanceof Error ? err.message : 'Gagal memproses gambar acara.',
       );
+    }
+  };
+
+  const handleUploadCameraBg = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressBrandImageToDataUrl(file, 1280);
+      setDraft((d) => ({ ...d, cameraScreenWallpaperDataUrl: dataUrl }));
+    } catch (err) {
+      console.warn('Gagal memproses wallpaper kamera:', err);
+    }
+  };
+
+  const handleUploadAttractBg = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressBrandImageToDataUrl(file, 1280);
+      setDraft((d) => ({ ...d, attractBackgroundDataUrl: dataUrl }));
+    } catch (err) {
+      console.warn('Gagal memproses background layar depan:', err);
     }
   };
 
@@ -316,8 +342,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
         <div className="p-5 overflow-y-auto flex-1">
           {activeTab === 'branding' ? (
             <form onSubmit={handleSave} className="flex flex-col gap-5">
-              {/* Event Title & Subtitle */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Event Title, Subtitle & Event Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label
                     htmlFor="event-title-input"
@@ -343,7 +369,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     htmlFor="event-subtitle-input"
                     className="block text-sm font-semibold text-zinc-800 mb-1.5"
                   >
-                    Subjudul / Tanggal Acara
+                    Subjudul / Lokasi
                   </label>
                   <input
                     id="event-subtitle-input"
@@ -353,7 +379,27 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     onChange={(e) =>
                       setDraft((d) => ({ ...d, eventSubtitle: e.target.value }))
                     }
-                    placeholder="Minggu, 23 Nov 2026 · Hotel Mulia"
+                    placeholder="Grand Ballroom Hotel Mulia"
+                    className="w-full min-h-[46px] px-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="event-date-input"
+                    className="block text-sm font-semibold text-zinc-800 mb-1.5"
+                  >
+                    Tanggal Acara
+                  </label>
+                  <input
+                    id="event-date-input"
+                    type="text"
+                    maxLength={40}
+                    value={draft.eventDate}
+                    onChange={(e) =>
+                      setDraft((d) => ({ ...d, eventDate: e.target.value }))
+                    }
+                    placeholder="Minggu, 24 Nov 2026"
                     className="w-full min-h-[46px] px-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
                   />
                 </div>
@@ -385,10 +431,10 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   </div>
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-zinc-900">
-                      Logo / Foto Acara / Foto Pengantin
+                      Logo / Avatar Acara
                     </p>
                     <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
-                      Tampil di Bar Atas kamera dan Layar Sambutan (Attract Screen).
+                      Tampil di Bar Atas kamera dan judul acara.
                     </p>
                     {logoUploadError && (
                       <p className="text-xs text-rose-600 mt-1">{logoUploadError}</p>
@@ -413,6 +459,118 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                       className="min-h-[42px] w-10 rounded-xl bg-zinc-100 hover:bg-rose-50 text-rose-600 border border-zinc-200 flex items-center justify-center transition"
                     >
                       <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Custom Camera Screen Wallpaper (Layar Foto Utama) */}
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <input
+                  ref={cameraBgInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleUploadCameraBg}
+                  className="sr-only"
+                  aria-label="Upload Wallpaper Layar Foto Utama"
+                />
+
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-16 h-16 rounded-2xl bg-zinc-100 border border-zinc-300 overflow-hidden flex items-center justify-center shrink-0">
+                    {draft.cameraScreenWallpaperDataUrl ? (
+                      <img
+                        src={draft.cameraScreenWallpaperDataUrl}
+                        alt="Wallpaper Layar Kamera"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-zinc-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-zinc-900">
+                      Wallpaper Layar Foto Utama
+                    </p>
+                    <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                      Latar belakang sekeliling kotak viewfinder kamera. Kosongkan untuk latar putih/abu solid minimalis.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => cameraBgInputRef.current?.click()}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap shadow-sm"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{draft.cameraScreenWallpaperDataUrl ? 'Ganti Wallpaper' : 'Upload Wallpaper'}</span>
+                  </button>
+                  {draft.cameraScreenWallpaperDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, cameraScreenWallpaperDataUrl: null }))}
+                      aria-label="Reset Wallpaper Kamera ke Polos"
+                      className="min-h-[42px] px-3 rounded-xl bg-zinc-100 hover:bg-rose-50 text-rose-600 border border-zinc-200 text-xs font-medium transition"
+                    >
+                      Reset Polos
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Custom Attract Screen Wallpaper (Layar Depan) */}
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <input
+                  ref={attractBgInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleUploadAttractBg}
+                  className="sr-only"
+                  aria-label="Upload Wallpaper Layar Depan"
+                />
+
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div className="w-16 h-16 rounded-2xl bg-zinc-100 border border-zinc-300 overflow-hidden flex items-center justify-center shrink-0">
+                    {draft.attractBackgroundDataUrl ? (
+                      <img
+                        src={draft.attractBackgroundDataUrl}
+                        alt="Wallpaper Layar Depan"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-zinc-400" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-zinc-900">
+                      Foto Layar Depan (Attract Screen)
+                    </p>
+                    <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
+                      Foto full-screen pada layar pembuka (seperti referensi Page 1.jpg).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => attractBgInputRef.current?.click()}
+                    className="min-h-[42px] px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap shadow-sm"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{draft.attractBackgroundDataUrl ? 'Ganti Foto' : 'Upload Foto'}</span>
+                  </button>
+                  {draft.attractBackgroundDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setDraft((d) => ({ ...d, attractBackgroundDataUrl: null }))}
+                      aria-label="Reset Foto Layar Depan"
+                      className="min-h-[42px] px-3 rounded-xl bg-zinc-100 hover:bg-rose-50 text-rose-600 border border-zinc-200 text-xs font-medium transition"
+                    >
+                      Reset Default
                     </button>
                   )}
                 </div>

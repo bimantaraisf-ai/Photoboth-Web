@@ -731,11 +731,11 @@ export function compositeCameraFrame({
   maskCanvas,
   hasValidMask,
 }: CompositePipelineOptions): void {
-  if (backgroundId === 'none') {
-    // Zero background overhead: draw video directly
-    targetCtx.drawImage(video, 0, 0, width, height);
-  } else if (!hasValidMask) {
-    // If mask is still initializing or unavailable, render video directly
+  targetCtx.filter = 'none';
+  targetCtx.globalCompositeOperation = 'source-over';
+
+  if (backgroundId === 'none' || !hasValidMask) {
+    // Zero background overhead / fallback: draw live video directly
     targetCtx.drawImage(video, 0, 0, width, height);
   } else {
     // 1. Draw Virtual Background on target canvas
@@ -763,24 +763,32 @@ export function compositeCameraFrame({
         }
         break;
     }
+    targetCtx.filter = 'none';
+    targetCtx.globalCompositeOperation = 'source-over';
 
-    // 2. Cut out subject with smooth feathered alpha mask
+    // 2. Cut out subject with smooth feathered alpha mask (mask first, then source-in video)
     const personCtx = personCanvas.getContext('2d');
     if (personCtx) {
+      personCtx.filter = 'none';
       personCtx.clearRect(0, 0, width, height);
-      personCtx.drawImage(video, 0, 0, width, height);
-      personCtx.globalCompositeOperation = 'destination-in';
-      // Hardware-accelerated bilinear scaling creates silky smooth edges
+      personCtx.globalCompositeOperation = 'source-over';
       personCtx.drawImage(maskCanvas, 0, 0, width, height);
+      personCtx.globalCompositeOperation = 'source-in';
+      personCtx.drawImage(video, 0, 0, width, height);
       personCtx.globalCompositeOperation = 'source-over';
 
-      // 3. Draw subject over background
+      // 3. Draw cut-out subject cleanly over the virtual background
       targetCtx.drawImage(personCanvas, 0, 0, width, height);
+      targetCtx.globalCompositeOperation = 'source-over';
     }
   }
 
   // 4. Render AR Face accessories
   if (arEffectId !== 'none' && faceLandmarks.length > 0) {
+    targetCtx.filter = 'none';
+    targetCtx.globalCompositeOperation = 'source-over';
     renderFaceArEffect(targetCtx, arEffectId, faceLandmarks, width, height, timeMs);
+    targetCtx.filter = 'none';
+    targetCtx.globalCompositeOperation = 'source-over';
   }
 }

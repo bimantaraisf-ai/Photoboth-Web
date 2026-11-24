@@ -5,7 +5,8 @@ import {
   type NormalizedLandmark,
 } from '@mediapipe/tasks-vision';
 
-const MEDIAPIPE_WASM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
+const LOCAL_WASM_PATH = '/mediapipe/wasm';
+const FALLBACK_WASM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm';
 const SEGMENTER_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
 const FACE_LANDMARKER_MODEL_URL =
@@ -25,6 +26,7 @@ export class VisionEffectsService {
   private lastSegmenterTimestamp = -1;
   private lastLandmarkerTimestamp = -1;
   private maskImageData: ImageData | null = null;
+  private hasLoggedFirstDetection = false;
 
   public static getInstance(): VisionEffectsService {
     if (!VisionEffectsService.instance) {
@@ -44,7 +46,12 @@ export class VisionEffectsService {
 
     this.isInitializingVision = true;
     try {
-      this.visionFileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_CDN);
+      try {
+        this.visionFileset = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
+      } catch (localErr) {
+        console.warn('Gagal memuat local MediaPipe WASM, beralih ke CDN:', localErr);
+        this.visionFileset = await FilesetResolver.forVisionTasks(FALLBACK_WASM_CDN);
+      }
       return this.visionFileset;
     } finally {
       this.isInitializingVision = false;
@@ -63,18 +70,8 @@ export class VisionEffectsService {
     this.isInitializingSegmenter = true;
     try {
       const fileset = await this.getVisionFileset();
+      // Prioritize CPU delegate for stable, texture-readback-bug-free segmentation on Windows/Android
       try {
-        this.segmenter = await ImageSegmenter.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: SEGMENTER_MODEL_URL,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          outputCategoryMask: false,
-          outputConfidenceMasks: true,
-        });
-      } catch (gpuErr) {
-        console.warn('ImageSegmenter GPU delegate failed; falling back to CPU delegate:', gpuErr);
         this.segmenter = await ImageSegmenter.createFromOptions(fileset, {
           baseOptions: {
             modelAssetPath: SEGMENTER_MODEL_URL,
@@ -84,8 +81,20 @@ export class VisionEffectsService {
           outputCategoryMask: false,
           outputConfidenceMasks: true,
         });
+        return this.segmenter;
+      } catch (cpuErr) {
+        console.warn('CPU delegate failed for selfie_segmenter; falling back to GPU:', cpuErr);
+        this.segmenter = await ImageSegmenter.createFromOptions(fileset, {
+          baseOptions: {
+            modelAssetPath: SEGMENTER_MODEL_URL,
+            delegate: 'GPU',
+          },
+          runningMode: 'VIDEO',
+          outputCategoryMask: false,
+          outputConfidenceMasks: true,
+        });
+        return this.segmenter;
       }
-      return this.segmenter;
     } finally {
       this.isInitializingSegmenter = false;
     }
@@ -142,15 +151,16 @@ export class VisionEffectsService {
   /**
    * Runs segmentation on video or canvas and renders the binary/confidence mask onto targetMaskCanvas.
    * Target mask canvas has White RGB (255, 255, 255) and Alpha proportional to person presence (0..255).
-   * In MediaPipe selfie_segmenter, confidenceMasks index 1 is the person mask (index 0 is background).
-   * ALWAYS closes MediaPipe MPMask and ImageSegmenterResult to prevent Android memory leaks.
+   * In MediaPipe selfie_segmenter, confidenceMasks index 1 is the person mask (or index 0 if length is 1).
+   * ALWAYS closes MediaPipe MPMasks to prevent memory leaks.
+   * Returns personCoverage: fraction of pixels detected as human (0.0 .. 1.0).
    */
   public segmentVideoToCanvas(
     source: CanvasImageSource,
     timestampMs: number,
     targetMaskCanvas: HTMLCanvasElement,
-  ): boolean {
-    if (!this.segmenter) return false;
+  ): { success: boolean; personCoverage: number } {
+    if (!this.segmenter) return { success: false, personCoverage: 0 };
 
     // MediaPipe video mode requires strictly increasing timestamps
     const safeTimestamp =
@@ -163,90 +173,100 @@ export class VisionEffectsService {
       const result = this.segmenter.segmentForVideo(source as any, safeTimestamp);
       try {
         const masks = result.confidenceMasks;
-        const categoryMask = result.categoryMask;
+        if (!masks || masks.length === 0) {
+          return { success: false, personCoverage: 0 };
+        }
 
-        if (masks && masks.length > 0) {
-          // In MediaPipe selfie_segmenter:
-          // masks[0] = background probability
-          // masks[1] = person probability
-          // If 2 masks returned, mask[1] is the person mask. If single mask, inspect or invert.
-          const personMask = masks.length > 1 ? masks[1] : masks[0];
-          const maskW = personMask.width;
-          const maskH = personMask.height;
+        // In selfie_segmenter: index 1 is person (if 2 masks), or index 0 (if 1 mask)
+        const personMask = masks.length >= 2 ? masks[1] : masks[0];
+        const maskW = personMask.width;
+        const maskH = personMask.height;
 
-          if (targetMaskCanvas.width !== maskW || targetMaskCanvas.height !== maskH) {
-            targetMaskCanvas.width = maskW;
-            targetMaskCanvas.height = maskH;
-          }
+        if (targetMaskCanvas.width !== maskW || targetMaskCanvas.height !== maskH) {
+          targetMaskCanvas.width = maskW;
+          targetMaskCanvas.height = maskH;
+        }
 
-          const ctx = targetMaskCanvas.getContext('2d');
-          if (!ctx) return false;
+        const ctx = targetMaskCanvas.getContext('2d');
+        if (!ctx) return { success: false, personCoverage: 0 };
 
-          let imgData = this.maskImageData;
-          if (!imgData || imgData.width !== maskW || imgData.height !== maskH) {
-            imgData = ctx.createImageData(maskW, maskH);
-            this.maskImageData = imgData;
-          }
+        let imgData = this.maskImageData;
+        if (!imgData || imgData.width !== maskW || imgData.height !== maskH) {
+          imgData = ctx.createImageData(maskW, maskH);
+          this.maskImageData = imgData;
+        }
 
-          const data = imgData.data;
-          if (personMask.hasFloat32Array()) {
-            const floats = personMask.getAsFloat32Array();
-            const isSingleMaskBg = masks.length === 1;
-            for (let i = 0; i < floats.length; i++) {
-              const pIdx = i * 4;
-              const conf = isSingleMaskBg ? 1.0 - floats[i] : floats[i];
-              data[pIdx] = 255;
-              data[pIdx + 1] = 255;
-              data[pIdx + 2] = 255;
-              data[pIdx + 3] = (conf * 255) | 0;
-            }
-          } else if (personMask.hasUint8Array()) {
-            const bytes = personMask.getAsUint8Array();
-            for (let i = 0; i < bytes.length; i++) {
-              const pIdx = i * 4;
-              data[pIdx] = 255;
-              data[pIdx + 1] = 255;
-              data[pIdx + 2] = 255;
-              data[pIdx + 3] = bytes[i];
-            }
-          }
+        const data = imgData.data;
+        let personPixelCount = 0;
 
-          ctx.putImageData(imgData, 0, 0);
-          return true;
-        } else if (categoryMask) {
-          const maskW = categoryMask.width;
-          const maskH = categoryMask.height;
-
-          if (targetMaskCanvas.width !== maskW || targetMaskCanvas.height !== maskH) {
-            targetMaskCanvas.width = maskW;
-            targetMaskCanvas.height = maskH;
-          }
-
-          const ctx = targetMaskCanvas.getContext('2d');
-          if (!ctx) return false;
-
-          let imgData = this.maskImageData;
-          if (!imgData || imgData.width !== maskW || imgData.height !== maskH) {
-            imgData = ctx.createImageData(maskW, maskH);
-            this.maskImageData = imgData;
-          }
-
-          const data = imgData.data;
-          const bytes = categoryMask.getAsUint8Array();
-          for (let i = 0; i < bytes.length; i++) {
+        if (personMask.hasFloat32Array()) {
+          const floats = personMask.getAsFloat32Array();
+          const len = floats.length;
+          for (let i = 0; i < len; i++) {
             const pIdx = i * 4;
-            const isPerson = bytes[i] > 0;
+            const raw = floats[i]; // 0.0 = background, 1.0 = person
+            if (raw >= 0.35) {
+              personPixelCount++;
+            }
+            // Smoothstep feathering (0.35 to 0.65) for natural hair and contour edges
+            const t = Math.max(0, Math.min(1, (raw - 0.35) / 0.3));
+            const alpha = t * t * (3 - 2 * t);
             data[pIdx] = 255;
             data[pIdx + 1] = 255;
             data[pIdx + 2] = 255;
-            data[pIdx + 3] = isPerson ? 255 : 0;
+            data[pIdx + 3] = Math.round(alpha * 255);
+          }
+          const personCoverage = len > 0 ? personPixelCount / len : 0;
+
+          if (personCoverage >= 0.02) {
+            ctx.putImageData(imgData, 0, 0);
+            if (!this.hasLoggedFirstDetection) {
+              this.hasLoggedFirstDetection = true;
+              console.info(
+                `[MediaPipe] Virtual background active: mask ${maskW}x${maskH}, coverage ${(
+                  personCoverage * 100
+                ).toFixed(1)}%`,
+              );
+            }
+            return { success: true, personCoverage };
           }
 
-          ctx.putImageData(imgData, 0, 0);
-          return true;
+          return { success: false, personCoverage };
+        } else if (personMask.hasUint8Array()) {
+          const bytes = personMask.getAsUint8Array();
+          const len = bytes.length;
+          for (let i = 0; i < len; i++) {
+            const pIdx = i * 4;
+            const raw = bytes[i] / 255;
+            if (raw >= 0.35) {
+              personPixelCount++;
+            }
+            const t = Math.max(0, Math.min(1, (raw - 0.35) / 0.3));
+            const alpha = t * t * (3 - 2 * t);
+            data[pIdx] = 255;
+            data[pIdx + 1] = 255;
+            data[pIdx + 2] = 255;
+            data[pIdx + 3] = Math.round(alpha * 255);
+          }
+          const personCoverage = len > 0 ? personPixelCount / len : 0;
+
+          if (personCoverage >= 0.02) {
+            ctx.putImageData(imgData, 0, 0);
+            if (!this.hasLoggedFirstDetection) {
+              this.hasLoggedFirstDetection = true;
+              console.info(
+                `[MediaPipe] Virtual background active: mask ${maskW}x${maskH}, coverage ${(
+                  personCoverage * 100
+                ).toFixed(1)}%`,
+              );
+            }
+            return { success: true, personCoverage };
+          }
+
+          return { success: false, personCoverage };
         }
 
-        return false;
+        return { success: false, personCoverage: 0 };
       } finally {
         if (result.confidenceMasks) {
           for (const m of result.confidenceMasks) {
@@ -257,22 +277,17 @@ export class VisionEffectsService {
             }
           }
         }
-        if (result.categoryMask) {
+        if (typeof (result as any).close === 'function') {
           try {
-            result.categoryMask.close();
+            (result as any).close();
           } catch {
-            // Ignore categoryMask close error
+            // Ignore result close error
           }
-        }
-        try {
-          result.close();
-        } catch {
-          // Ignore result close error
         }
       }
     } catch (err) {
       console.error('segmentVideoToCanvas error:', err);
-      return false;
+      return { success: false, personCoverage: 0 };
     }
   }
 
@@ -301,22 +316,33 @@ export class VisionEffectsService {
         const masks = result.confidenceMasks;
         if (!masks || masks.length === 0) return false;
 
-        const personMask = masks.length > 1 ? masks[1] : masks[0];
-        try {
-          if (personMask.hasFloat32Array()) {
-            const floats = personMask.getAsFloat32Array();
-            const len = Math.min(floats.length, expectedWidth * expectedHeight);
-            for (let i = 0; i < len; i++) {
-              targetAlphaBuffer[i * 4 + 3] = (floats[i] * 255) | 0;
-            }
-            return true;
+        const personMask = masks.length >= 2 ? masks[1] : masks[0];
+        if (personMask.hasFloat32Array()) {
+          const floats = personMask.getAsFloat32Array();
+          const len = Math.min(floats.length, expectedWidth * expectedHeight);
+          for (let i = 0; i < len; i++) {
+            targetAlphaBuffer[i * 4 + 3] = Math.round(floats[i] * 255);
           }
-          return false;
-        } finally {
-          personMask.close();
+          return true;
         }
+        return false;
       } finally {
-        result.close();
+        if (result.confidenceMasks) {
+          for (const m of result.confidenceMasks) {
+            try {
+              m.close();
+            } catch {
+              // Ignore mask close error
+            }
+          }
+        }
+        if (typeof (result as any).close === 'function') {
+          try {
+            (result as any).close();
+          } catch {
+            // Ignore result close error
+          }
+        }
       }
     } catch (err) {
       console.error('segmentVideoFrame error:', err);
@@ -373,5 +399,6 @@ export class VisionEffectsService {
     this.lastSegmenterTimestamp = -1;
     this.lastLandmarkerTimestamp = -1;
     this.maskImageData = null;
+    this.hasLoggedFirstDetection = false;
   }
 }

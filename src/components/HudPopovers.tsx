@@ -270,16 +270,16 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
   const isBottomAnchored = activePopover === 'strips' || activePopover === 'gallery';
 
   const positionClasses = isTopAnchored
-    ? 'top-[72px] right-3 sm:right-5 w-[min(360px,calc(100vw-24px))]'
+    ? 'bottom-0 inset-x-0 w-full sm:bottom-auto sm:top-[72px] sm:left-auto sm:right-5 sm:w-[360px]'
     : isBottomAnchored
-      ? 'bottom-[104px] left-1/2 -translate-x-1/2 sm:left-auto sm:translate-x-0 ' +
-        (activePopover === 'strips' ? 'sm:left-5' : 'sm:right-5') +
-        ' w-[min(420px,calc(100vw-24px))]'
-      : 'bottom-[104px] left-1/2 -translate-x-1/2 sm:bottom-auto sm:left-auto sm:translate-x-0 sm:top-1/2 sm:-translate-y-1/2 sm:right-[88px] w-[min(420px,calc(100vw-24px))]';
+      ? 'bottom-0 inset-x-0 w-full sm:bottom-[104px] sm:inset-x-auto ' +
+        (activePopover === 'strips' ? 'sm:left-5 sm:right-auto' : 'sm:right-5 sm:left-auto') +
+        ' sm:w-[420px]'
+      : 'bottom-0 inset-x-0 w-full sm:bottom-auto sm:inset-x-auto sm:left-auto sm:top-1/2 sm:-translate-y-1/2 sm:right-[88px] sm:w-[420px]';
 
   return (
     <div
-      className="fixed inset-0 z-30"
+      className="fixed inset-0 z-30 bg-black/20 backdrop-blur-[1px]"
       onClick={onClose}
       data-testid="hud-popover-backdrop"
     >
@@ -288,8 +288,10 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
         aria-label={POPOVER_TITLES[activePopover]}
         data-testid={`hud-popover-${activePopover}`}
         onClick={(e) => e.stopPropagation()}
-        className={`absolute ${positionClasses} max-h-[68dvh] flex flex-col backdrop-blur-xl bg-white/95 border border-zinc-200/90 text-zinc-900 rounded-2xl shadow-2xl overflow-hidden`}
+        className={`absolute ${positionClasses} max-h-[75dvh] sm:max-h-[68dvh] flex flex-col backdrop-blur-xl bg-white/95 border-t sm:border border-zinc-200/90 text-zinc-900 rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden`}
       >
+        {/* Mobile bottom sheet drag handle */}
+        <div className="w-10 h-1 rounded-full bg-zinc-300 mx-auto mt-2.5 sm:hidden shrink-0" />
         {/* Popover Header */}
         <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-zinc-200/80 shrink-0">
           <h2 className="text-sm font-semibold text-zinc-900 tracking-tight truncate">

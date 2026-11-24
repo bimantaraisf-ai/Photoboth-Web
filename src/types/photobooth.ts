@@ -155,9 +155,13 @@ export interface OperatorSettings {
   autoDownloadToDevice: boolean;
   studioDefaultCaption: string;
   // Event Branding & Theme
+  eventName?: string;
   eventTitle: string;
   eventSubtitle: string;
+  eventDate: string;
   eventLogoDataUrl: string | null;
+  attractBackgroundDataUrl: string | null;
+  cameraScreenWallpaperDataUrl: string | null;
   themeAccent: ThemeAccentId;
   attractScreenEnabled: boolean;
   syncEventCaptionToStrip: boolean;

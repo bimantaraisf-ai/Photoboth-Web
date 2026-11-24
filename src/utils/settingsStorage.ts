@@ -23,7 +23,10 @@ export function getDefaultOperatorSettings(): OperatorSettings {
     studioDefaultCaption: 'LensaBooth Studio',
     eventTitle: 'LensaBooth Studio',
     eventSubtitle: '',
+    eventDate: 'Minggu, 24 Nov 2026',
     eventLogoDataUrl: null,
+    attractBackgroundDataUrl: null,
+    cameraScreenWallpaperDataUrl: null,
     themeAccent: 'gold',
     attractScreenEnabled: false,
     syncEventCaptionToStrip: true,
@@ -86,10 +89,22 @@ export function loadOperatorSettings(): OperatorSettings {
       eventTitle,
       eventSubtitle:
         typeof parsed.eventSubtitle === 'string' ? parsed.eventSubtitle : '',
+      eventDate:
+        typeof parsed.eventDate === 'string' ? parsed.eventDate : defaults.eventDate,
       eventLogoDataUrl:
         typeof parsed.eventLogoDataUrl === 'string' &&
         parsed.eventLogoDataUrl.startsWith('data:image/')
           ? parsed.eventLogoDataUrl
+          : null,
+      attractBackgroundDataUrl:
+        typeof parsed.attractBackgroundDataUrl === 'string' &&
+        parsed.attractBackgroundDataUrl.startsWith('data:image/')
+          ? parsed.attractBackgroundDataUrl
+          : null,
+      cameraScreenWallpaperDataUrl:
+        typeof parsed.cameraScreenWallpaperDataUrl === 'string' &&
+        parsed.cameraScreenWallpaperDataUrl.startsWith('data:image/')
+          ? parsed.cameraScreenWallpaperDataUrl
           : null,
       themeAccent: validTheme,
       attractScreenEnabled: Boolean(parsed.attractScreenEnabled),
@@ -117,14 +132,30 @@ export function saveOperatorSettings(settings: OperatorSettings): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch {
-    // If logo image exceeded localStorage quota, retry saving without logo
+    // If large wallpapers exceeded localStorage quota, retry without heavy wallpaper data
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ ...settings, eventLogoDataUrl: null }),
+        JSON.stringify({
+          ...settings,
+          cameraScreenWallpaperDataUrl: null,
+          attractBackgroundDataUrl: null,
+        }),
       );
     } catch {
-      // Ignore storage quota errors
+      try {
+        window.localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            ...settings,
+            cameraScreenWallpaperDataUrl: null,
+            attractBackgroundDataUrl: null,
+            eventLogoDataUrl: null,
+          }),
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
     }
   }
 }

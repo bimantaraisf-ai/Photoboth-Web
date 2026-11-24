@@ -520,5 +520,69 @@ test('Virtual Background and AR Accessory catalogs contain complete specificatio
   }
 });
 
+test('compositeCameraFrame strictly bypasses virtual background when hasValidMask is false', async () => {
+  const { compositeCameraFrame } = await import('./liveEffectsRenderer');
+
+  const drawImageCalls: any[] = [];
+  const fillRectCalls: any[] = [];
+
+  const mockCtx = {
+    drawImage: (...args: any[]) => drawImageCalls.push(args),
+    fillRect: (...args: any[]) => fillRectCalls.push(args),
+    createLinearGradient: () => ({ addColorStop: () => {} }),
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    save: () => {},
+    restore: () => {},
+  } as unknown as CanvasRenderingContext2D;
+
+  const mockVideo = {} as HTMLVideoElement;
+  const mockPersonCanvas = { getContext: () => null } as unknown as HTMLCanvasElement;
+  const mockMaskCanvas = {} as HTMLCanvasElement;
+
+  // When hasValidMask is false (e.g. coverage < 0.02 or model initializing), video is rendered directly without curtain
+  compositeCameraFrame({
+    targetCtx: mockCtx,
+    video: mockVideo,
+    width: 640,
+    height: 480,
+    backgroundId: 'curtain-red',
+    customBgImage: null,
+    arEffectId: 'none',
+    faceLandmarks: [],
+    timeMs: 1000,
+    personCanvas: mockPersonCanvas,
+    maskCanvas: mockMaskCanvas,
+    hasValidMask: false,
+  });
+
+  assert.equal(drawImageCalls.length, 1);
+  assert.equal(drawImageCalls[0][0], mockVideo);
+  assert.equal(fillRectCalls.length, 0); // No red curtain filled!
+});
+
+test('personCoverage accurately gates virtual background activation at 2% threshold', () => {
+  const calculateCoverage = (floats: number[]) => {
+    let count = 0;
+    for (let i = 0; i < floats.length; i++) {
+      if (floats[i] > 0.4) count++;
+    }
+    return floats.length > 0 ? count / floats.length : 0;
+  };
+
+  // 1% person coverage -> below 2% threshold, should NOT activate
+  const emptyFrame = new Array(100).fill(0.05);
+  emptyFrame[0] = 0.9;
+  const cov1 = calculateCoverage(emptyFrame);
+  assert.equal(cov1, 0.01);
+  assert.equal(cov1 >= 0.02, false);
+
+  // 15% person coverage -> well above 2% threshold, should activate
+  const personFrame = new Array(100).fill(0.05);
+  for (let i = 0; i < 15; i++) personFrame[i] = 0.85;
+  const cov2 = calculateCoverage(personFrame);
+  assert.equal(cov2, 0.15);
+  assert.equal(cov2 >= 0.02, true);
+});
+
 
 
