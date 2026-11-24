@@ -288,18 +288,18 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
         aria-label={POPOVER_TITLES[activePopover]}
         data-testid={`hud-popover-${activePopover}`}
         onClick={(e) => e.stopPropagation()}
-        className={`absolute ${positionClasses} max-h-[68dvh] flex flex-col backdrop-blur-xl bg-black/65 border border-white/20 text-white rounded-2xl shadow-2xl overflow-hidden`}
+        className={`absolute ${positionClasses} max-h-[68dvh] flex flex-col backdrop-blur-xl bg-white/95 border border-zinc-200/90 text-zinc-900 rounded-2xl shadow-2xl overflow-hidden`}
       >
         {/* Popover Header */}
-        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-white/15 shrink-0">
-          <h2 className="text-sm font-semibold text-white tracking-tight truncate">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-zinc-200/80 shrink-0">
+          <h2 className="text-sm font-semibold text-zinc-900 tracking-tight truncate">
             {POPOVER_TITLES[activePopover]}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={`Tutup ${POPOVER_TITLES[activePopover]}`}
-            className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition shrink-0"
+            className="w-9 h-9 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 text-zinc-700 flex items-center justify-center transition shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -310,7 +310,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
           {/* 1. LAYOUT POPOVER */}
           {activePopover === 'layout' && (
             <>
-              <div className="flex items-center justify-between text-xs text-white/70 tabular-nums">
+              <div className="flex items-center justify-between text-xs text-zinc-500 tabular-nums">
                 <span>Ukuran aktif: {activeLayout.name}</span>
                 <span className="font-mono">
                   {activeLayout.width}×{activeLayout.height} px
@@ -318,7 +318,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               </div>
 
               <div
-                className="grid grid-cols-3 gap-1 p-1 bg-white/10 rounded-xl border border-white/15"
+                className="grid grid-cols-3 gap-1 p-1 bg-zinc-100/80 rounded-xl border border-zinc-200/60"
                 role="tablist"
                 aria-label="Kategori Layout"
               >
@@ -334,7 +334,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       className={`min-h-[40px] rounded-lg text-xs font-semibold transition whitespace-nowrap ${
                         active
                           ? `${accent.buttonBg} ${accent.buttonText}`
-                          : 'text-white/75 hover:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
                       {cat.label}
@@ -359,11 +359,11 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       className={`min-h-[56px] px-3 py-2.5 rounded-xl border text-left transition flex flex-col justify-center ${
                         active
                           ? accent.activeGlass
-                          : 'bg-white/5 border-white/15 text-white hover:bg-white/12 disabled:opacity-40'
+                          : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100 disabled:opacity-40'
                       }`}
                     >
                       <span className="text-xs font-semibold">{spec.shortLabel}</span>
-                      <span className="text-[11px] font-mono text-white/70 mt-0.5 tabular-nums">
+                      <span className="text-[11px] font-mono text-zinc-500 mt-0.5 tabular-nums">
                         {spec.sizeLabel}
                       </span>
                     </button>
@@ -372,7 +372,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               </div>
 
               {isMidSession && (
-                <p className="text-xs text-white/65">
+                <p className="text-xs text-zinc-500">
                   Layout terkunci selama sesi berlangsung agar semua strip konsisten saat dicetak 4R.
                 </p>
               )}
@@ -398,7 +398,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               />
 
               <div
-                className="grid grid-cols-4 gap-1 p-1 bg-white/10 rounded-xl border border-white/15"
+                className="grid grid-cols-4 gap-1 p-1 bg-zinc-100/80 rounded-xl border border-zinc-200/60"
                 role="tablist"
                 aria-label="Kategori Frame"
               >
@@ -414,7 +414,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       className={`min-h-[38px] px-1 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
                         active
                           ? `${accent.buttonBg} ${accent.buttonText}`
-                          : 'text-white/75 hover:text-white'
+                          : 'text-zinc-600 hover:text-zinc-900'
                       }`}
                     >
                       {cat.label}
@@ -436,10 +436,10 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                         className={`p-2 rounded-xl border transition flex flex-col items-center gap-1.5 ${
                           active
                             ? accent.activeGlass
-                            : 'bg-white/5 border-white/15 text-white/85 hover:bg-white/12'
+                            : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                         }`}
                       >
-                        <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-black/40 border border-white/15">
+                        <div className="w-full aspect-[3/4] rounded-lg overflow-hidden bg-zinc-100 border border-zinc-200">
                           {frameSwatches[frame.id] ? (
                             <img
                               src={frameSwatches[frame.id]}
@@ -462,8 +462,8 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                   })}
                 </div>
               ) : (
-                <div className="rounded-xl bg-white/5 border border-white/15 p-3.5 flex flex-col gap-3">
-                  <p className="text-xs text-white/80 leading-relaxed">
+                <div className="rounded-xl bg-zinc-50 border border-zinc-200/80 p-3.5 flex flex-col gap-3">
+                  <p className="text-xs text-zinc-600 leading-relaxed">
                     Unggah overlay PNG transparan ({activeLayout.width}×{activeLayout.height} px) agar muncul di atas foto.
                   </p>
                   <div className="flex items-center gap-2">
@@ -481,7 +481,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       <button
                         type="button"
                         onClick={onClearCustomOverlay}
-                        className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-rose-600/70 text-white text-xs font-medium flex items-center gap-1.5 transition"
+                        className="min-h-[42px] px-3 rounded-xl bg-zinc-100 hover:bg-rose-50 text-rose-600 border border-zinc-200 text-xs font-medium flex items-center gap-1.5 transition"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Hapus</span>
@@ -492,10 +492,10 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               )}
 
               {/* Caption, Date & Live Mini Preview */}
-              <div className="border-t border-white/15 pt-3 grid grid-cols-[1fr_82px] gap-3 items-start">
+              <div className="border-t border-zinc-200/80 pt-3 grid grid-cols-[1fr_82px] gap-3 items-start">
                 <div className="flex flex-col gap-2.5 min-w-0">
                   <label className="block">
-                    <span className="text-xs font-medium text-white/80 block mb-1">
+                    <span className="text-xs font-medium text-zinc-700 block mb-1">
                       Teks Bawah Frame
                     </span>
                     <input
@@ -504,7 +504,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       maxLength={48}
                       onChange={(e) => onChangeCaption(e.target.value)}
                       placeholder="Contoh: The Wedding of Andi & Sinta"
-                      className="w-full min-h-[40px] px-3 rounded-xl bg-black/40 border border-white/20 text-xs text-white placeholder:text-white/40 focus:outline-none focus:border-white/60"
+                      className="w-full min-h-[40px] px-3 rounded-xl bg-zinc-50 border border-zinc-300 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
                     />
                   </label>
                   <label className="flex items-center gap-2 min-h-[34px] cursor-pointer select-none">
@@ -512,16 +512,16 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       type="checkbox"
                       checked={includeDate}
                       onChange={(e) => onChangeIncludeDate(e.target.checked)}
-                      className="w-4 h-4 accent-white rounded cursor-pointer"
+                      className="w-4 h-4 accent-zinc-900 rounded cursor-pointer"
                     />
-                    <span className="text-xs text-white/80">
+                    <span className="text-xs text-zinc-700">
                       Tanggal otomatis ({dateText})
                     </span>
                   </label>
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                  <div className="w-[82px] h-[120px] rounded-xl bg-black/40 border border-white/15 flex items-center justify-center p-1 overflow-hidden">
+                  <div className="w-[82px] h-[120px] rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center p-1 overflow-hidden">
                     {previewDataUrl ? (
                       <img
                         src={previewDataUrl}
@@ -530,10 +530,10 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                         className="max-h-full max-w-full object-contain rounded"
                       />
                     ) : (
-                      <span className="text-[10px] text-white/50">Memuat...</span>
+                      <span className="text-[10px] text-zinc-400">Memuat...</span>
                     )}
                   </div>
-                  <span className="text-[10px] text-white/60">Pratinjau</span>
+                  <span className="text-[10px] text-zinc-500">Pratinjau</span>
                 </div>
               </div>
             </>
@@ -562,11 +562,11 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                     className={`min-h-[60px] px-2 py-2.5 rounded-xl border flex flex-col items-center justify-center gap-0.5 transition ${
                       active
                         ? accent.activeGlass
-                        : 'bg-white/5 border-white/15 text-white hover:bg-white/12'
+                        : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                     }`}
                   >
                     <span className="text-xs font-semibold">{opt.label}</span>
-                    <span className="text-[11px] text-white/65">{opt.desc}</span>
+                    <span className="text-[11px] text-zinc-500">{opt.desc}</span>
                   </button>
                 );
               })}
@@ -591,12 +591,12 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                     className={`min-h-[48px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-2.5 transition ${
                       active
                         ? accent.activeGlass
-                        : 'bg-white/5 border-white/15 text-white hover:bg-white/12'
+                        : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                     }`}
                   >
                     <span
                       aria-hidden="true"
-                      className="w-5 h-5 rounded-full shrink-0 border border-white/30"
+                      className="w-5 h-5 rounded-full shrink-0 border border-zinc-300"
                       style={{ background: f.swatchGradient }}
                     />
                     <span className="truncate">{f.name}</span>
@@ -625,16 +625,16 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               />
 
               {visionLoadingState === 'loading' && (
-                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-200 text-xs">
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0 text-sky-300" />
+                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs">
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0 text-sky-600" />
                   <span>{visionLoadingMessage || 'Menyiapkan model segmentasi AI...'}</span>
                 </div>
               )}
 
               {visionLoadingState === 'error' && (
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
                   <div className="flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                     <span>Gagal memuat model segmentasi (cek internet)</span>
                   </div>
                   <button
@@ -662,7 +662,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                         className={`col-span-2 p-3 rounded-xl border flex flex-col gap-2 transition ${
                           active
                             ? accent.activeGlass
-                            : 'bg-white/5 border-white/15 text-white hover:bg-white/10'
+                            : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                         }`}
                       >
                         <div className="flex items-center justify-between">
@@ -677,7 +677,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                             }}
                             className="flex items-center gap-2 text-left min-w-0"
                           >
-                            <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/20 flex items-center justify-center shrink-0 overflow-hidden">
+                            <div className="w-9 h-9 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center shrink-0 overflow-hidden">
                               {customBackgroundDataUrl ? (
                                 <img
                                   src={customBackgroundDataUrl}
@@ -685,14 +685,14 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                                   className="w-full h-full object-cover"
                                 />
                               ) : (
-                                <Upload className="w-4 h-4 text-white/80" />
+                                <Upload className="w-4 h-4 text-zinc-600" />
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="text-xs font-semibold text-white truncate">
+                              <p className="text-xs font-semibold text-zinc-900 truncate">
                                 {bg.name}
                               </p>
-                              <p className="text-[11px] text-white/60 truncate">
+                              <p className="text-[11px] text-zinc-500 truncate">
                                 {customBackgroundDataUrl
                                   ? 'Backdrop kustom aktif'
                                   : 'Unggah file gambar dari HP/PC'}
@@ -704,7 +704,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                             <button
                               type="button"
                               onClick={() => bgUploadInputRef.current?.click()}
-                              className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-medium transition"
+                              className="px-2.5 py-1 rounded-lg bg-zinc-200 hover:bg-zinc-300 text-zinc-800 text-[11px] font-medium transition"
                             >
                               {customBackgroundDataUrl ? 'Ganti' : 'Pilih File'}
                             </button>
@@ -718,7 +718,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                                   }
                                 }}
                                 aria-label="Hapus Custom Backdrop"
-                                className="p-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 transition"
+                                className="p-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 transition"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -738,37 +738,37 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       className={`p-2.5 rounded-xl border text-left flex flex-col gap-1.5 transition ${
                         active
                           ? accent.activeGlass
-                          : 'bg-white/5 border-white/15 text-white hover:bg-white/10'
+                          : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                       }`}
                     >
                       <div className="flex items-center justify-between">
                         <div
-                          className="w-7 h-7 rounded-lg border border-white/30 shrink-0 flex items-center justify-center"
+                          className="w-7 h-7 rounded-lg border border-zinc-300 shrink-0 flex items-center justify-center"
                           style={{
                             background:
                               bg.gradientCss ??
                               bg.colorHex ??
                               (bg.id === 'none'
-                                ? 'rgba(255, 255, 255, 0.08)'
+                                ? 'rgba(0, 0, 0, 0.05)'
                                 : undefined),
                           }}
                         >
                           {bg.id === 'none' && (
-                            <span className="text-[11px] text-white/70 font-mono">✕</span>
+                            <span className="text-[11px] text-zinc-500 font-mono">✕</span>
                           )}
                           {bg.id === 'blur' && (
-                            <Sparkles className="w-3.5 h-3.5 text-white/90" />
+                            <Sparkles className="w-3.5 h-3.5 text-zinc-700" />
                           )}
                         </div>
                         {active && (
-                          <div className="w-4 h-4 rounded-full bg-emerald-500/90 text-white flex items-center justify-center">
+                          <div className="w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
                             <Check className="w-2.5 h-2.5 stroke-[3]" />
                           </div>
                         )}
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-white truncate">{bg.shortLabel}</p>
-                        <p className="text-[10px] text-white/60 line-clamp-1">{bg.description}</p>
+                        <p className="text-xs font-semibold text-zinc-900 truncate">{bg.shortLabel}</p>
+                        <p className="text-[10px] text-zinc-500 line-clamp-1">{bg.description}</p>
                       </div>
                     </button>
                   );
@@ -781,16 +781,16 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
           {activePopover === 'ar-effect' && (
             <div className="flex flex-col gap-3">
               {visionLoadingState === 'loading' && (
-                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-500/15 border border-sky-400/30 text-sky-200 text-xs">
-                  <Loader2 className="w-4 h-4 animate-spin shrink-0 text-sky-300" />
+                <div className="flex items-center gap-2.5 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 text-xs">
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0 text-sky-600" />
                   <span>{visionLoadingMessage || 'Menyiapkan model aksesoris wajah AI...'}</span>
                 </div>
               )}
 
               {visionLoadingState === 'error' && (
-                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 text-xs">
+                <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
                   <div className="flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                    <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                     <span>Gagal memuat model wajah (cek internet)</span>
                   </div>
                   <button
@@ -819,18 +819,18 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       className={`min-h-[72px] p-2.5 rounded-xl border text-center flex flex-col items-center justify-center gap-1 transition relative ${
                         active
                           ? accent.activeGlass
-                          : 'bg-white/5 border-white/15 text-white hover:bg-white/10'
+                          : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                       }`}
                     >
                       {active && (
-                        <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-500/90 text-white flex items-center justify-center">
+                        <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-600 text-white flex items-center justify-center">
                           <Check className="w-2.5 h-2.5 stroke-[3]" />
                         </div>
                       )}
                       <span className="text-2xl leading-none" role="img" aria-hidden="true">
                         {ar.previewIcon}
                       </span>
-                      <p className="text-xs font-semibold text-white leading-tight truncate max-w-full">
+                      <p className="text-xs font-semibold text-zinc-900 leading-tight truncate max-w-full">
                         {ar.shortLabel}
                       </p>
                     </button>
@@ -843,7 +843,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
           {/* 5. STRIP COUNT POPOVER */}
           {activePopover === 'strips' && (
             <>
-              <p className="text-xs text-white/75">
+              <p className="text-xs text-zinc-600">
                 Pilih berapa lembar strip yang akan difoto dalam 1 sesi pelanggan:
               </p>
               <div
@@ -868,7 +868,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       className={`min-h-[48px] rounded-xl border text-sm font-mono font-bold tabular-nums transition ${
                         active
                           ? `${accent.buttonBg} ${accent.buttonText} border-transparent`
-                          : 'bg-white/5 border-white/15 text-white hover:bg-white/12 disabled:opacity-35'
+                          : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100 disabled:opacity-35'
                       }`}
                     >
                       {num}
@@ -876,7 +876,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                   );
                 })}
               </div>
-              <p className="text-[11px] text-white/60 tabular-nums">
+              <p className="text-[11px] text-zinc-500 tabular-nums">
                 Sedang di Strip {currentStripNumber} dari {totalStrips}. Semua strip otomatis ter-backup di IndexedDB.
               </p>
             </>
@@ -891,7 +891,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                   onClick={onToggleCameraEnabled}
                   className={`min-h-[42px] px-3.5 rounded-xl text-xs font-semibold flex items-center gap-2 transition ${
                     cameraEnabled
-                      ? 'bg-white/10 hover:bg-white/20 border border-white/20 text-white'
+                      ? 'bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 text-zinc-800'
                       : 'bg-rose-600 hover:bg-rose-500 text-white'
                   }`}
                 >
@@ -912,7 +912,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                   type="button"
                   onClick={onRefreshCameraDevices}
                   aria-label="Muat Ulang Daftar Kamera"
-                  className="min-h-[42px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-medium text-white flex items-center gap-1.5 transition"
+                  className="min-h-[42px] px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 text-xs font-medium text-zinc-800 flex items-center gap-1.5 transition"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>Deteksi</span>
@@ -929,18 +929,18 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                   className={`min-h-[46px] px-3.5 py-2 rounded-xl border text-left text-xs flex items-center justify-between gap-2 transition ${
                     !selectedCameraId
                       ? accent.activeGlass
-                      : 'bg-white/5 border-white/15 text-white hover:bg-white/12'
+                      : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                   }`}
                 >
                   <div>
-                    <p className="font-semibold">Otomatis (Kamera Default HP/Laptop)</p>
-                    <p className="text-[11px] text-white/65">Mengikuti tombol Flip Depan/Belakang</p>
+                    <p className="font-semibold text-zinc-900">Otomatis (Kamera Default HP/Laptop)</p>
+                    <p className="text-[11px] text-zinc-500">Mengikuti tombol Flip Depan/Belakang</p>
                   </div>
                   {!selectedCameraId && <Check className="w-4 h-4 shrink-0" />}
                 </button>
 
                 {cameraDevices.length === 0 ? (
-                  <p className="text-xs text-white/65 px-2 py-3 text-center">
+                  <p className="text-xs text-zinc-500 px-2 py-3 text-center">
                     Belum ada perangkat video terdeteksi. Hubungkan DSLR / Capture Card / Webcam lalu ketuk Deteksi.
                   </p>
                 ) : (
@@ -963,12 +963,12 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                         className={`min-h-[48px] px-3.5 py-2 rounded-xl border text-left text-xs flex items-center justify-between gap-2 transition ${
                           active
                             ? accent.activeGlass
-                            : 'bg-white/5 border-white/15 text-white hover:bg-white/12'
+                            : 'bg-zinc-50 border-zinc-200/80 text-zinc-800 hover:bg-zinc-100'
                         }`}
                       >
                         <div className="min-w-0">
-                          <p className="font-semibold truncate">{dev.label}</p>
-                          <p className="text-[11px] text-white/65 truncate">{kindLabel}</p>
+                          <p className="font-semibold text-zinc-900 truncate">{dev.label}</p>
+                          <p className="text-[11px] text-zinc-500 truncate">{kindLabel}</p>
                         </div>
                         {active && <Check className="w-4 h-4 shrink-0" />}
                       </button>
@@ -1001,7 +1001,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       onClose();
                       onOpenReview();
                     }}
-                    className="min-h-[46px] px-4 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold transition whitespace-nowrap"
+                    className="min-h-[46px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-300 text-zinc-800 text-xs font-semibold transition whitespace-nowrap"
                   >
                     Preview Strip
                   </button>
@@ -1009,7 +1009,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-white/85 mb-2 tabular-nums">
+                <p className="text-xs font-semibold text-zinc-800 mb-2 tabular-nums">
                   Slot Strip {currentStripNumber} ({filledCount}/{activeLayout.slotCount} Pose)
                 </p>
                 <div className="grid grid-cols-2 gap-2">
@@ -1018,9 +1018,9 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                     return (
                       <div
                         key={idx}
-                        className="rounded-xl overflow-hidden bg-white/5 border border-white/15 flex flex-col"
+                        className="rounded-xl overflow-hidden bg-zinc-50 border border-zinc-200 flex flex-col"
                       >
-                        <div className="aspect-[4/3] bg-black/50 flex items-center justify-center overflow-hidden">
+                        <div className="aspect-[4/3] bg-zinc-100 flex items-center justify-center overflow-hidden">
                           {photo ? (
                             <img
                               src={photo.dataUrl}
@@ -1032,11 +1032,11 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <span className="text-xs text-white/45">Kosong</span>
+                            <span className="text-xs text-zinc-400">Kosong</span>
                           )}
                         </div>
-                        <div className="flex items-center justify-between px-2.5 py-1.5 border-t border-white/10">
-                          <span className="text-[11px] font-medium text-white/80 tabular-nums">
+                        <div className="flex items-center justify-between px-2.5 py-1.5 border-t border-zinc-200">
+                          <span className="text-[11px] font-medium text-zinc-700 tabular-nums">
                             Pose {idx + 1}
                           </span>
                           {photo ? (
@@ -1048,7 +1048,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                                 onClose();
                               }}
                               aria-label={`Retake Pose ${idx + 1}`}
-                              className="min-h-[32px] px-2 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-semibold text-white flex items-center gap-1 transition"
+                              className="min-h-[32px] px-2 rounded-lg bg-zinc-200 hover:bg-zinc-300 text-[11px] font-semibold text-zinc-800 flex items-center gap-1 transition"
                             >
                               <RotateCcw className="w-3 h-3" />
                               <span>Retake</span>
@@ -1062,7 +1062,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                                 onClose();
                               }}
                               aria-label={`Upload untuk Pose ${idx + 1}`}
-                              className="min-h-[32px] px-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-medium text-white/85 transition"
+                              className="min-h-[32px] px-2 rounded-lg bg-zinc-200 hover:bg-zinc-300 text-[11px] font-medium text-zinc-800 transition"
                             >
                               Upload
                             </button>
@@ -1075,15 +1075,15 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
               </div>
 
               {completedStrips.length > 0 && (
-                <div className="border-t border-white/15 pt-3">
-                  <p className="text-xs font-semibold text-white/85 mb-2 tabular-nums">
+                <div className="border-t border-zinc-200/80 pt-3">
+                  <p className="text-xs font-semibold text-zinc-800 mb-2 tabular-nums">
                     Strip Selesai di Sesi Ini ({completedStrips.length}/{totalStrips})
                   </p>
                   <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
                     {completedStrips.map((st) => (
                       <div
                         key={st.id}
-                        className="shrink-0 bg-black/40 border border-white/15 rounded-xl p-1.5 flex flex-col items-center gap-1"
+                        className="shrink-0 bg-zinc-100 border border-zinc-200 rounded-xl p-1.5 flex flex-col items-center gap-1"
                       >
                         <img
                           src={st.dataUrl}
@@ -1091,7 +1091,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                           referrerPolicy="no-referrer"
                           className="h-24 w-auto object-contain rounded"
                         />
-                        <span className="text-[10px] text-white/70 tabular-nums">
+                        <span className="text-[10px] text-zinc-600 tabular-nums">
                           Strip {st.stripIndex}
                         </span>
                       </div>

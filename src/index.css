@@ -12,6 +12,8 @@
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+    background-color: #ffffff;
+    color: #111827;
   }
 
   button,

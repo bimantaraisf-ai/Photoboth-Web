@@ -460,7 +460,7 @@ export default function App() {
     <>
       <div className="no-print">
         {!sessionFinished ? (
-          <main className="relative h-dvh w-screen overflow-hidden bg-[#070709]">
+          <main className="relative h-dvh w-screen overflow-hidden bg-[#F7F8FA]">
             <CameraStage
               settings={settings}
               layout={activeLayout}
@@ -526,8 +526,8 @@ export default function App() {
             )}
           </main>
         ) : (
-          <div className="min-h-screen bg-[#0D0D10] text-[#FAFAFA] flex flex-col">
-            <header className="sticky top-0 z-30 backdrop-blur-md bg-black/55 border-b border-white/15">
+          <div className="min-h-screen bg-[#F7F8FA] text-zinc-900 flex flex-col">
+            <header className="sticky top-0 z-30 backdrop-blur-md bg-white/92 border-b border-zinc-200/90 text-zinc-900 shadow-xs">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
                 <button
                   type="button"
@@ -539,15 +539,15 @@ export default function App() {
                       src={settings.eventLogoDataUrl}
                       alt={settings.eventTitle}
                       referrerPolicy="no-referrer"
-                      className="w-8 h-8 rounded-lg object-cover border border-white/20 shrink-0"
+                      className="w-8 h-8 rounded-lg object-cover border border-zinc-200 shrink-0"
                     />
                   )}
-                  <span className="font-serif text-base sm:text-lg font-semibold tracking-tight text-white truncate">
+                  <span className="font-serif text-base sm:text-lg font-semibold tracking-tight text-zinc-900 truncate">
                     {settings.eventTitle || 'LensaBooth'}
                   </span>
                 </button>
 
-                <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-400 tabular-nums whitespace-nowrap">
+                <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-500 tabular-nums whitespace-nowrap">
                   <span>Selesai Sesi</span>
                   <span aria-hidden="true">·</span>
                   <span>{activeLayout.name}</span>
@@ -562,7 +562,7 @@ export default function App() {
                     setSettingsOpen(true);
                   }}
                   aria-label="Buka Pengaturan Operator"
-                  className="min-h-[44px] px-3.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-medium flex items-center gap-2 transition whitespace-nowrap shrink-0"
+                  className="min-h-[44px] px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200/80 text-zinc-800 text-xs font-medium flex items-center gap-2 transition whitespace-nowrap shrink-0"
                 >
                   <Settings className="w-4 h-4" />
                   <span className="hidden sm:inline">Operator</span>

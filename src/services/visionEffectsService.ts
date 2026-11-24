@@ -24,6 +24,7 @@ export class VisionEffectsService {
 
   private lastSegmenterTimestamp = -1;
   private lastLandmarkerTimestamp = -1;
+  private maskImageData: ImageData | null = null;
 
   public static getInstance(): VisionEffectsService {
     if (!VisionEffectsService.instance) {
@@ -139,16 +140,15 @@ export class VisionEffectsService {
   }
 
   /**
-   * Runs segmentation on a video or offscreen canvas frame.
-   * Copies person confidence values into maskImageData alpha channel (0..255).
+   * Runs segmentation on video or canvas and renders the binary/confidence mask onto targetMaskCanvas.
+   * Target mask canvas has White RGB (255, 255, 255) and Alpha proportional to person presence (0..255).
+   * In MediaPipe selfie_segmenter, confidenceMasks index 1 is the person mask (index 0 is background).
    * ALWAYS closes MediaPipe MPMask and ImageSegmenterResult to prevent Android memory leaks.
    */
-  public segmentVideoFrame(
+  public segmentVideoToCanvas(
     source: CanvasImageSource,
     timestampMs: number,
-    targetAlphaBuffer: Uint8ClampedArray,
-    expectedWidth: number,
-    expectedHeight: number,
+    targetMaskCanvas: HTMLCanvasElement,
   ): boolean {
     if (!this.segmenter) return false;
 
@@ -163,35 +163,157 @@ export class VisionEffectsService {
       const result = this.segmenter.segmentForVideo(source as any, safeTimestamp);
       try {
         const masks = result.confidenceMasks;
+        const categoryMask = result.categoryMask;
+
+        if (masks && masks.length > 0) {
+          // In MediaPipe selfie_segmenter:
+          // masks[0] = background probability
+          // masks[1] = person probability
+          // If 2 masks returned, mask[1] is the person mask. If single mask, inspect or invert.
+          const personMask = masks.length > 1 ? masks[1] : masks[0];
+          const maskW = personMask.width;
+          const maskH = personMask.height;
+
+          if (targetMaskCanvas.width !== maskW || targetMaskCanvas.height !== maskH) {
+            targetMaskCanvas.width = maskW;
+            targetMaskCanvas.height = maskH;
+          }
+
+          const ctx = targetMaskCanvas.getContext('2d');
+          if (!ctx) return false;
+
+          let imgData = this.maskImageData;
+          if (!imgData || imgData.width !== maskW || imgData.height !== maskH) {
+            imgData = ctx.createImageData(maskW, maskH);
+            this.maskImageData = imgData;
+          }
+
+          const data = imgData.data;
+          if (personMask.hasFloat32Array()) {
+            const floats = personMask.getAsFloat32Array();
+            const isSingleMaskBg = masks.length === 1;
+            for (let i = 0; i < floats.length; i++) {
+              const pIdx = i * 4;
+              const conf = isSingleMaskBg ? 1.0 - floats[i] : floats[i];
+              data[pIdx] = 255;
+              data[pIdx + 1] = 255;
+              data[pIdx + 2] = 255;
+              data[pIdx + 3] = (conf * 255) | 0;
+            }
+          } else if (personMask.hasUint8Array()) {
+            const bytes = personMask.getAsUint8Array();
+            for (let i = 0; i < bytes.length; i++) {
+              const pIdx = i * 4;
+              data[pIdx] = 255;
+              data[pIdx + 1] = 255;
+              data[pIdx + 2] = 255;
+              data[pIdx + 3] = bytes[i];
+            }
+          }
+
+          ctx.putImageData(imgData, 0, 0);
+          return true;
+        } else if (categoryMask) {
+          const maskW = categoryMask.width;
+          const maskH = categoryMask.height;
+
+          if (targetMaskCanvas.width !== maskW || targetMaskCanvas.height !== maskH) {
+            targetMaskCanvas.width = maskW;
+            targetMaskCanvas.height = maskH;
+          }
+
+          const ctx = targetMaskCanvas.getContext('2d');
+          if (!ctx) return false;
+
+          let imgData = this.maskImageData;
+          if (!imgData || imgData.width !== maskW || imgData.height !== maskH) {
+            imgData = ctx.createImageData(maskW, maskH);
+            this.maskImageData = imgData;
+          }
+
+          const data = imgData.data;
+          const bytes = categoryMask.getAsUint8Array();
+          for (let i = 0; i < bytes.length; i++) {
+            const pIdx = i * 4;
+            const isPerson = bytes[i] > 0;
+            data[pIdx] = 255;
+            data[pIdx + 1] = 255;
+            data[pIdx + 2] = 255;
+            data[pIdx + 3] = isPerson ? 255 : 0;
+          }
+
+          ctx.putImageData(imgData, 0, 0);
+          return true;
+        }
+
+        return false;
+      } finally {
+        if (result.confidenceMasks) {
+          for (const m of result.confidenceMasks) {
+            try {
+              m.close();
+            } catch {
+              // Ignore mask close error
+            }
+          }
+        }
+        if (result.categoryMask) {
+          try {
+            result.categoryMask.close();
+          } catch {
+            // Ignore categoryMask close error
+          }
+        }
+        try {
+          result.close();
+        } catch {
+          // Ignore result close error
+        }
+      }
+    } catch (err) {
+      console.error('segmentVideoToCanvas error:', err);
+      return false;
+    }
+  }
+
+  /**
+   * Runs segmentation on a video or offscreen canvas frame.
+   * Copies person confidence values into targetAlphaBuffer.
+   */
+  public segmentVideoFrame(
+    source: CanvasImageSource,
+    timestampMs: number,
+    targetAlphaBuffer: Uint8ClampedArray,
+    expectedWidth: number,
+    expectedHeight: number,
+  ): boolean {
+    if (!this.segmenter) return false;
+
+    const safeTimestamp =
+      timestampMs > this.lastSegmenterTimestamp
+        ? timestampMs
+        : this.lastSegmenterTimestamp + 1;
+    this.lastSegmenterTimestamp = safeTimestamp;
+
+    try {
+      const result = this.segmenter.segmentForVideo(source as any, safeTimestamp);
+      try {
+        const masks = result.confidenceMasks;
         if (!masks || masks.length === 0) return false;
 
-        const mask = masks[0];
+        const personMask = masks.length > 1 ? masks[1] : masks[0];
         try {
-          const maskW = mask.width;
-          const maskH = mask.height;
-
-          // Check if dimensions match buffer
-          if (mask.hasFloat32Array()) {
-            const floats = mask.getAsFloat32Array();
+          if (personMask.hasFloat32Array()) {
+            const floats = personMask.getAsFloat32Array();
             const len = Math.min(floats.length, expectedWidth * expectedHeight);
             for (let i = 0; i < len; i++) {
-              // floats[i] is confidence 0.0 to 1.0
-              const conf = floats[i];
-              // Apply smooth curve for soft edges
-              targetAlphaBuffer[i * 4 + 3] = (conf * 255) | 0;
-            }
-            return true;
-          } else if (mask.hasUint8Array()) {
-            const bytes = mask.getAsUint8Array();
-            const len = Math.min(bytes.length, expectedWidth * expectedHeight);
-            for (let i = 0; i < len; i++) {
-              targetAlphaBuffer[i * 4 + 3] = bytes[i];
+              targetAlphaBuffer[i * 4 + 3] = (floats[i] * 255) | 0;
             }
             return true;
           }
           return false;
         } finally {
-          mask.close();
+          personMask.close();
         }
       } finally {
         result.close();
@@ -250,5 +372,6 @@ export class VisionEffectsService {
 
     this.lastSegmenterTimestamp = -1;
     this.lastLandmarkerTimestamp = -1;
+    this.maskImageData = null;
   }
 }

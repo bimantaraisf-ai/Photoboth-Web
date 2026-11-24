@@ -43,17 +43,17 @@ export const AttractScreen: React.FC<AttractScreenProps> = ({
           onOpenOperatorSettings();
         }}
         aria-label="Buka Pengaturan Operator dari Layar Sambutan"
-        className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 min-w-[44px] min-h-[44px] px-3.5 rounded-2xl backdrop-blur-md bg-black/35 hover:bg-black/55 border border-white/20 text-white/90 text-xs font-medium flex items-center gap-2 transition"
+        className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 min-w-[44px] min-h-[44px] px-3.5 rounded-2xl backdrop-blur-md bg-white/90 hover:bg-white border border-zinc-200 text-zinc-800 text-xs font-medium flex items-center gap-2 transition shadow-sm"
       >
         <Settings className="w-4 h-4" />
         <span className="hidden sm:inline">Operator</span>
       </button>
 
       {/* Main Frosted Glass Invitation Card */}
-      <div className="relative z-10 w-full max-w-lg backdrop-blur-md bg-black/40 border border-white/20 rounded-3xl p-7 sm:p-10 text-center text-white shadow-2xl flex flex-col items-center gap-6">
+      <div className="relative z-10 w-full max-w-lg backdrop-blur-md bg-white/92 border border-zinc-200/90 rounded-3xl p-7 sm:p-10 text-center text-zinc-900 shadow-xl flex flex-col items-center gap-6">
         {settings.eventLogoDataUrl ? (
           <div
-            className={`w-36 h-36 sm:w-44 sm:h-44 rounded-3xl overflow-hidden border-2 ${accent.ringAccent} bg-black/30 shadow-2xl shrink-0`}
+            className={`w-36 h-36 sm:w-44 sm:h-44 rounded-3xl overflow-hidden border-2 ${accent.ringAccent} bg-zinc-100 shadow-lg shrink-0`}
           >
             <img
               src={settings.eventLogoDataUrl}
@@ -64,20 +64,20 @@ export const AttractScreen: React.FC<AttractScreenProps> = ({
           </div>
         ) : (
           <div
-            className={`w-20 h-20 rounded-2xl backdrop-blur-md bg-white/10 border ${accent.ringAccent} flex items-center justify-center`}
+            className={`w-20 h-20 rounded-2xl backdrop-blur-md bg-zinc-100 border ${accent.ringAccent} flex items-center justify-center`}
           >
-            <Camera className="w-9 h-9 text-white/90" />
+            <Camera className="w-9 h-9 text-zinc-700" />
           </div>
         )}
 
         <div className="flex flex-col items-center gap-2 max-w-md">
           <h1
-            className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-white leading-tight [text-wrap:balance]"
+            className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-zinc-900 leading-tight [text-wrap:balance]"
           >
             {displayTitle}
           </h1>
           {displaySubtitle && (
-            <p className="text-sm sm:text-base text-white/80 tracking-wide">
+            <p className="text-sm sm:text-base text-zinc-600 tracking-wide">
               {displaySubtitle}
             </p>
           )}
@@ -87,13 +87,13 @@ export const AttractScreen: React.FC<AttractScreenProps> = ({
           type="button"
           onClick={onStart}
           data-testid="attract-start-button"
-          className={`w-full sm:w-auto min-h-[58px] px-9 py-4 rounded-2xl ${accent.buttonBg} ${accent.buttonText} font-bold text-base sm:text-lg shadow-xl active:scale-[0.98] transition flex items-center justify-center gap-2.5 whitespace-nowrap`}
+          className={`w-full sm:w-auto min-h-[58px] px-9 py-4 rounded-2xl ${accent.buttonBg} ${accent.buttonText} font-bold text-base sm:text-lg shadow-md active:scale-[0.98] transition flex items-center justify-center gap-2.5 whitespace-nowrap`}
         >
           <Camera className="w-5 h-5" />
           <span>Ketuk untuk Mulai Foto</span>
         </button>
 
-        <p className="text-xs text-white/65">
+        <p className="text-xs text-zinc-500">
           Self-Photo Studio · Resolusi Cetak 300 DPI · Unduh QR Instan
         </p>
       </div>

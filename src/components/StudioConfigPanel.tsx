@@ -156,7 +156,7 @@ export const StudioConfigPanel: React.FC<StudioConfigPanelProps> = ({
   return (
     <aside
       aria-label="Pengaturan Sesi & Template Frame"
-      className="flex flex-col gap-6 bg-[#18181B] border border-zinc-800/90 rounded-2xl p-4 sm:p-5"
+      className="flex flex-col gap-6 bg-white border border-zinc-200/90 rounded-2xl p-4 sm:p-5 text-zinc-900 shadow-sm"
     >
       {/* 1. Jumlah Strip & Timer (full-width rows for generous touch targets & zero label clipping) */}
       <div className="flex flex-col gap-4">

@@ -242,16 +242,16 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="operator-settings-title"
-      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-2xl backdrop-blur-xl bg-[#141418]/95 border border-white/15 rounded-3xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]">
+      <div className="w-full max-w-2xl bg-white border border-zinc-200 rounded-3xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]">
         {/* Modal Header */}
-        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-white/10 shrink-0">
+        <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-zinc-200 shrink-0">
           <div>
-            <h2 id="operator-settings-title" className="text-lg font-bold text-white">
+            <h2 id="operator-settings-title" className="text-lg font-bold text-zinc-900">
               Pengaturan Operator
             </h2>
-            <p className="text-xs text-zinc-400">
+            <p className="text-xs text-zinc-500">
               Branding Acara, Kamera DSLR/Eksternal, ImgBB QR, dan Backup Lokal
             </p>
           </div>
@@ -259,7 +259,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup Pengaturan Operator"
-            className="w-11 h-11 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-100 flex items-center justify-center transition shrink-0"
+            className="w-11 h-11 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 flex items-center justify-center transition shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -267,7 +267,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
 
         {/* 3-Tab Bar */}
         <div
-          className="grid grid-cols-3 gap-1 p-1.5 mx-5 mt-4 bg-black/50 rounded-xl border border-white/10 shrink-0"
+          className="grid grid-cols-3 gap-1 p-1.5 mx-5 mt-4 bg-zinc-100 rounded-xl border border-zinc-200 shrink-0"
           role="tablist"
           aria-label="Tab Pengaturan Operator"
         >
@@ -278,8 +278,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
             onClick={() => setActiveTab('branding')}
             className={`min-h-[44px] px-2 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
               activeTab === 'branding'
-                ? 'bg-white text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-100'
+                ? 'bg-zinc-900 text-white shadow-xs'
+                : 'text-zinc-600 hover:text-zinc-900'
             }`}
           >
             Tampilan & Branding Acara
@@ -291,8 +291,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
             onClick={() => setActiveTab('imgbb')}
             className={`min-h-[44px] px-2 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
               activeTab === 'imgbb'
-                ? 'bg-white text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-100'
+                ? 'bg-zinc-900 text-white shadow-xs'
+                : 'text-zinc-600 hover:text-zinc-900'
             }`}
           >
             ImgBB & QR Galeri
@@ -304,8 +304,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
             onClick={() => setActiveTab('backup')}
             className={`min-h-[44px] px-2 rounded-lg text-[11px] sm:text-xs font-semibold transition ${
               activeTab === 'backup'
-                ? 'bg-white text-zinc-950'
-                : 'text-zinc-400 hover:text-zinc-100'
+                ? 'bg-zinc-900 text-white shadow-xs'
+                : 'text-zinc-600 hover:text-zinc-900'
             }`}
           >
             Riwayat & Backup
@@ -321,7 +321,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                 <div>
                   <label
                     htmlFor="event-title-input"
-                    className="block text-sm font-semibold text-white mb-1.5"
+                    className="block text-sm font-semibold text-zinc-800 mb-1.5"
                   >
                     Nama Acara / Pengantin
                   </label>
@@ -334,14 +334,14 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                       setDraft((d) => ({ ...d, eventTitle: e.target.value }))
                     }
                     placeholder="The Wedding of Andi & Sinta"
-                    className="w-full min-h-[46px] px-3.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/50"
+                    className="w-full min-h-[46px] px-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
                   />
                 </div>
 
                 <div>
                   <label
                     htmlFor="event-subtitle-input"
-                    className="block text-sm font-semibold text-white mb-1.5"
+                    className="block text-sm font-semibold text-zinc-800 mb-1.5"
                   >
                     Subjudul / Tanggal Acara
                   </label>
@@ -354,13 +354,13 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                       setDraft((d) => ({ ...d, eventSubtitle: e.target.value }))
                     }
                     placeholder="Minggu, 23 Nov 2026 · Hotel Mulia"
-                    className="w-full min-h-[46px] px-3.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/50"
+                    className="w-full min-h-[46px] px-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900"
                   />
                 </div>
               </div>
 
               {/* Event Logo / Couple Photo Upload */}
-              <div className="rounded-2xl bg-black/40 border border-white/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <input
                   ref={logoInputRef}
                   type="file"
@@ -371,7 +371,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                 />
 
                 <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="w-16 h-16 rounded-2xl bg-zinc-900 border border-white/15 overflow-hidden flex items-center justify-center shrink-0">
+                  <div className="w-16 h-16 rounded-2xl bg-zinc-100 border border-zinc-300 overflow-hidden flex items-center justify-center shrink-0">
                     {draft.eventLogoDataUrl ? (
                       <img
                         src={draft.eventLogoDataUrl}
@@ -380,18 +380,18 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <Camera className="w-6 h-6 text-zinc-500" />
+                      <Camera className="w-6 h-6 text-zinc-400" />
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-zinc-900">
                       Logo / Foto Acara / Foto Pengantin
                     </p>
-                    <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+                    <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">
                       Tampil di Bar Atas kamera dan Layar Sambutan (Attract Screen).
                     </p>
                     {logoUploadError && (
-                      <p className="text-xs text-rose-400 mt-1">{logoUploadError}</p>
+                      <p className="text-xs text-rose-600 mt-1">{logoUploadError}</p>
                     )}
                   </div>
                 </div>
@@ -400,7 +400,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => logoInputRef.current?.click()}
-                    className="min-h-[42px] px-3.5 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap"
+                    className="min-h-[42px] px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-1.5 transition whitespace-nowrap shadow-sm"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>{draft.eventLogoDataUrl ? 'Ganti Foto' : 'Upload PNG/JPG'}</span>
@@ -410,7 +410,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                       type="button"
                       onClick={() => setDraft((d) => ({ ...d, eventLogoDataUrl: null }))}
                       aria-label="Hapus Logo Acara"
-                      className="min-h-[42px] w-10 rounded-xl bg-white/10 hover:bg-rose-600/70 text-zinc-200 flex items-center justify-center transition"
+                      className="min-h-[42px] w-10 rounded-xl bg-zinc-100 hover:bg-rose-50 text-rose-600 border border-zinc-200 flex items-center justify-center transition"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -420,7 +420,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
 
               {/* Theme Accent Selector */}
               <div>
-                <span className="block text-sm font-semibold text-white mb-2">
+                <span className="block text-sm font-semibold text-zinc-800 mb-2">
                   Warna Aksen Tema Antarmuka
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -436,21 +436,21 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         }
                         className={`min-h-[64px] p-3 rounded-xl border text-left transition flex flex-col justify-between gap-2 ${
                           active
-                            ? 'bg-white/15 border-white text-white'
-                            : 'bg-black/40 border-white/10 text-zinc-300 hover:border-white/30'
+                            ? 'bg-zinc-900 text-white border-zinc-900 shadow-sm'
+                            : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100'
                         }`}
                       >
                         <div className="flex items-center gap-2">
                           <span
                             aria-hidden="true"
-                            className="w-4 h-4 rounded-full border border-white/30 shrink-0"
+                            className="w-4 h-4 rounded-full border border-zinc-300 shrink-0"
                             style={{ backgroundColor: theme.swatchHex }}
                           />
                           <span className="text-xs font-semibold truncate">
                             {theme.name}
                           </span>
                         </div>
-                        <span className="text-[11px] text-zinc-400 leading-tight line-clamp-1">
+                        <span className={`text-[11px] leading-tight line-clamp-1 ${active ? 'text-zinc-300' : 'text-zinc-500'}`}>
                           {theme.description}
                         </span>
                       </button>
@@ -460,14 +460,14 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
               </div>
 
               {/* Toggles: Attract Screen & Auto Sync Strip Caption */}
-              <div className="rounded-2xl bg-black/40 border border-white/10 p-4 flex flex-col gap-3.5">
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col gap-3.5">
                 <label className="flex items-center justify-between gap-4 min-h-[44px] cursor-pointer select-none">
                   <div>
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-zinc-900">
                       Layar Sambutan (Attract Screen)
                     </p>
-                    <p className="text-xs text-zinc-400">
-                      Tampilkan layar pembuka Frosted Glass elegan berisi foto & judul acara sebelum sesi foto dimulai
+                    <p className="text-xs text-zinc-500">
+                      Tampilkan layar pembuka elegan berisi foto & judul acara sebelum sesi foto dimulai
                     </p>
                   </div>
                   <input
@@ -479,18 +479,18 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         attractScreenEnabled: e.target.checked,
                       }))
                     }
-                    className="w-5 h-5 accent-amber-400 shrink-0 cursor-pointer"
+                    className="w-5 h-5 accent-zinc-900 shrink-0 cursor-pointer"
                   />
                 </label>
 
-                <hr className="border-white/10" />
+                <hr className="border-zinc-200" />
 
                 <label className="flex items-center justify-between gap-4 min-h-[44px] cursor-pointer select-none">
                   <div>
-                    <p className="text-sm font-semibold text-white">
+                    <p className="text-sm font-semibold text-zinc-900">
                       Isi Otomatis Teks Bawah Strip
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-zinc-500">
                       Sinkronkan Nama Acara di atas langsung sebagai teks footer pada hasil cetak strip 300 DPI
                     </p>
                   </div>
@@ -503,22 +503,22 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         syncEventCaptionToStrip: e.target.checked,
                       }))
                     }
-                    className="w-5 h-5 accent-amber-400 shrink-0 cursor-pointer"
+                    className="w-5 h-5 accent-zinc-900 shrink-0 cursor-pointer"
                   />
                 </label>
               </div>
 
               {/* Auto-GIF Generation & Animation Speed */}
-              <div className="rounded-2xl bg-black/40 border border-white/10 p-4 flex flex-col gap-3.5">
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col gap-3.5">
                 <label className="flex items-center justify-between gap-4 min-h-[44px] cursor-pointer select-none">
                   <div>
                     <div className="flex items-center gap-2">
                       <Sparkles className="w-4 h-4 text-rose-500" />
-                      <p className="text-sm font-semibold text-white">
+                      <p className="text-sm font-semibold text-zinc-900">
                         Pembuatan Animasi GIF Otomatis (Auto-GIF)
                       </p>
                     </div>
-                    <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+                    <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
                       Otomatis merangkai rangkaian pose dalam satu sesi menjadi 1 file animasi GIF looping beresolusi optimal (600px, 1–2 MB, pure-JS).
                     </p>
                   </div>
@@ -531,13 +531,13 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         autoGifEnabled: e.target.checked,
                       }))
                     }
-                    className="w-5 h-5 accent-rose-500 shrink-0 cursor-pointer"
+                    className="w-5 h-5 accent-rose-600 shrink-0 cursor-pointer"
                   />
                 </label>
 
                 {draft.autoGifEnabled && (
-                  <div className="pt-3 border-t border-white/10 flex flex-col gap-2">
-                    <span className="text-xs font-semibold text-zinc-300">
+                  <div className="pt-3 border-t border-zinc-200 flex flex-col gap-2">
+                    <span className="text-xs font-semibold text-zinc-700">
                       Kecepatan & Mode Animasi GIF
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -546,12 +546,12 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         onClick={() => setDraft((d) => ({ ...d, gifSpeed: 'normal' }))}
                         className={`min-h-[46px] p-2.5 rounded-xl border text-left transition flex flex-col justify-center ${
                           draft.gifSpeed === 'normal'
-                            ? 'bg-rose-500/20 border-rose-500 text-white'
-                            : 'bg-black/30 border-white/10 text-zinc-400 hover:border-white/20'
+                            ? 'bg-zinc-900 border-zinc-900 text-white shadow-xs'
+                            : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
                         }`}
                       >
-                        <span className="text-xs font-semibold text-white">Normal (~600ms)</span>
-                        <span className="text-[10px] text-zinc-400">Ritme santai alami</span>
+                        <span className={`text-xs font-semibold ${draft.gifSpeed === 'normal' ? 'text-white' : 'text-zinc-900'}`}>Normal (~600ms)</span>
+                        <span className={`text-[10px] ${draft.gifSpeed === 'normal' ? 'text-zinc-300' : 'text-zinc-500'}`}>Ritme santai alami</span>
                       </button>
 
                       <button
@@ -559,12 +559,12 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         onClick={() => setDraft((d) => ({ ...d, gifSpeed: 'fast' }))}
                         className={`min-h-[46px] p-2.5 rounded-xl border text-left transition flex flex-col justify-center ${
                           draft.gifSpeed === 'fast'
-                            ? 'bg-rose-500/20 border-rose-500 text-white'
-                            : 'bg-black/30 border-white/10 text-zinc-400 hover:border-white/20'
+                            ? 'bg-zinc-900 border-zinc-900 text-white shadow-xs'
+                            : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
                         }`}
                       >
-                        <span className="text-xs font-semibold text-white">Cepat (~300ms)</span>
-                        <span className="text-[10px] text-zinc-400">Ritme cepat dinamis</span>
+                        <span className={`text-xs font-semibold ${draft.gifSpeed === 'fast' ? 'text-white' : 'text-zinc-900'}`}>Cepat (~300ms)</span>
+                        <span className={`text-[10px] ${draft.gifSpeed === 'fast' ? 'text-zinc-300' : 'text-zinc-500'}`}>Ritme cepat dinamis</span>
                       </button>
 
                       <button
@@ -572,12 +572,12 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         onClick={() => setDraft((d) => ({ ...d, gifSpeed: 'boomerang' }))}
                         className={`min-h-[46px] p-2.5 rounded-xl border text-left transition flex flex-col justify-center ${
                           draft.gifSpeed === 'boomerang'
-                            ? 'bg-rose-500/20 border-rose-500 text-white'
-                            : 'bg-black/30 border-white/10 text-zinc-400 hover:border-white/20'
+                            ? 'bg-zinc-900 border-zinc-900 text-white shadow-xs'
+                            : 'bg-white border-zinc-300 text-zinc-700 hover:bg-zinc-100'
                         }`}
                       >
-                        <span className="text-xs font-semibold text-white">Boomerang</span>
-                        <span className="text-[10px] text-zinc-400">Maju mundur bolak-balik</span>
+                        <span className={`text-xs font-semibold ${draft.gifSpeed === 'boomerang' ? 'text-white' : 'text-zinc-900'}`}>Boomerang</span>
+                        <span className={`text-[10px] ${draft.gifSpeed === 'boomerang' ? 'text-zinc-300' : 'text-zinc-500'}`}>Maju mundur bolak-balik</span>
                       </button>
                     </div>
                   </div>
@@ -585,18 +585,18 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
               </div>
 
               {/* External Camera / DSLR Dropdown */}
-              <div className="rounded-2xl bg-black/40 border border-white/10 p-4 flex flex-col gap-2.5">
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4 flex flex-col gap-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="camera-source-select"
-                    className="text-sm font-semibold text-white"
+                    className="text-sm font-semibold text-zinc-900"
                   >
                     Pilih Sumber Kamera (HP / Webcam / DSLR)
                   </label>
                   <button
                     type="button"
                     onClick={onRefreshCameraDevices}
-                    className="text-xs text-zinc-300 hover:text-white flex items-center gap-1.5"
+                    className="text-xs text-zinc-600 hover:text-zinc-900 flex items-center gap-1.5"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Refresh Kamera</span>
@@ -612,7 +612,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                       preferredCameraDeviceId: e.target.value,
                     }))
                   }
-                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#0B0B0E] border border-white/15 text-sm text-white focus:outline-none focus:border-white/50"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-white border border-zinc-300 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
                 >
                   <option value="">Otomatis (Kamera Default Depan / Belakang)</option>
                   {cameraDevices.map((dev) => (
@@ -626,18 +626,18 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     </option>
                   ))}
                 </select>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-zinc-500">
                   Mendukung DSLR / Mirrorless via HDMI Capture Card atau Webcam Utility. Mirror otomatis dimatikan saat kamera belakang atau DSLR dipilih.
                 </p>
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-xs text-emerald-400">
+                <span className="text-xs text-emerald-600 font-medium">
                   {savedToast ? 'Tampilan & branding acara tersimpan.' : ''}
                 </span>
                 <button
                   type="submit"
-                  className="min-h-[48px] px-6 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm transition whitespace-nowrap"
+                  className="min-h-[48px] px-6 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm transition whitespace-nowrap shadow-sm"
                 >
                   Simpan Pengaturan
                 </button>
@@ -649,7 +649,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
               <div>
                 <label
                   htmlFor="imgbb-api-key-input"
-                  className="block text-sm font-semibold text-white mb-1.5"
+                  className="block text-sm font-semibold text-zinc-800 mb-1.5"
                 >
                   ImgBB API Key
                 </label>
@@ -663,25 +663,25 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     }
                     placeholder="Tempel ImgBB API Key Anda di sini"
                     autoComplete="off"
-                    className="w-full min-h-[46px] pl-3.5 pr-12 rounded-xl bg-black/50 border border-white/15 text-sm text-white placeholder:text-zinc-500 focus:outline-none focus:border-white/50 font-mono"
+                    className="w-full min-h-[46px] pl-3.5 pr-12 rounded-xl bg-zinc-50 border border-zinc-300 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:border-zinc-900 font-mono"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiKey((v) => !v)}
                     aria-label={showApiKey ? 'Sembunyikan API Key' : 'Tampilkan API Key'}
-                    className="absolute right-1 w-10 h-10 rounded-lg text-zinc-400 hover:text-white flex items-center justify-center"
+                    className="absolute right-1 w-10 h-10 rounded-lg text-zinc-500 hover:text-zinc-900 flex items-center justify-center"
                   >
                     {showApiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
-                <p className="text-xs text-zinc-400 mt-1.5">
+                <p className="text-xs text-zinc-500 mt-1.5">
                   Disimpan aman di localStorage perangkat ini untuk unggah langsung dari browser ke ImgBB.
                 </p>
               </div>
 
               {/* Durasi Hapus Otomatis */}
               <div>
-                <span className="block text-sm font-semibold text-white mb-2">
+                <span className="block text-sm font-semibold text-zinc-800 mb-2">
                   Durasi Hapus Otomatis Foto Cloud
                 </span>
                 <div className="grid grid-cols-3 gap-2">
@@ -703,8 +703,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         aria-pressed={active}
                         className={`min-h-[44px] rounded-xl text-xs font-semibold transition ${
                           active
-                            ? 'bg-white text-zinc-950'
-                            : 'bg-black/40 text-zinc-300 border border-white/15 hover:border-white/40'
+                            ? 'bg-zinc-900 text-white shadow-xs'
+                            : 'bg-white text-zinc-700 border border-zinc-300 hover:bg-zinc-100'
                         }`}
                       >
                         {opt.label}
@@ -719,7 +719,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <label
                     htmlFor="public-app-url-input"
-                    className="text-sm font-semibold text-white"
+                    className="text-sm font-semibold text-zinc-800"
                   >
                     Public App URL
                   </label>
@@ -731,7 +731,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         publicAppUrl: getDefaultPublicAppUrl(),
                       }))
                     }
-                    className="text-xs text-zinc-400 hover:text-white flex items-center gap-1"
+                    className="text-xs text-zinc-600 hover:text-zinc-900 flex items-center gap-1"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>Gunakan URL Saat Ini</span>
@@ -744,9 +744,9 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, publicAppUrl: e.target.value }))
                   }
-                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-black/50 border border-white/15 text-xs sm:text-sm text-white font-mono focus:outline-none focus:border-white/50"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-xs sm:text-sm text-zinc-900 font-mono focus:outline-none focus:border-zinc-900"
                 />
-                <p className="text-xs text-zinc-400 mt-1.5">
+                <p className="text-xs text-zinc-500 mt-1.5">
                   URL tujuan QR Code pelanggan. Default otomatis memakai alamat aktif browser saat ini.
                 </p>
               </div>
@@ -755,7 +755,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
               <div>
                 <label
                   htmlFor="default-caption-input"
-                  className="block text-sm font-semibold text-white mb-1.5"
+                  className="block text-sm font-semibold text-zinc-800 mb-1.5"
                 >
                   Caption Default Studio
                 </label>
@@ -767,17 +767,17 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   onChange={(e) =>
                     setDraft((d) => ({ ...d, studioDefaultCaption: e.target.value }))
                   }
-                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-black/50 border border-white/15 text-sm text-white focus:outline-none focus:border-white/50"
+                  className="w-full min-h-[46px] px-3.5 rounded-xl bg-zinc-50 border border-zinc-300 text-sm text-zinc-900 focus:outline-none focus:border-zinc-900"
                 />
               </div>
 
               <div className="flex items-center justify-between gap-3 pt-2">
-                <span className="text-xs text-emerald-400">
+                <span className="text-xs text-emerald-600 font-medium">
                   {savedToast ? 'Pengaturan tersimpan.' : ''}
                 </span>
                 <button
                   type="submit"
-                  className="min-h-[48px] px-6 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 font-semibold text-sm transition whitespace-nowrap"
+                  className="min-h-[48px] px-6 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-sm transition whitespace-nowrap shadow-sm"
                 >
                   Simpan Pengaturan
                 </button>
@@ -786,20 +786,20 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
           ) : (
             <div className="flex flex-col gap-5">
               {/* Storage summary & Auto-download toggle */}
-              <div className="bg-black/40 border border-white/10 rounded-2xl p-4 flex flex-col gap-4">
+              <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 flex flex-col gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center">
-                      <HardDrive className="w-5 h-5 text-zinc-200" />
+                    <div className="w-10 h-10 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center">
+                      <HardDrive className="w-5 h-5 text-zinc-700" />
                     </div>
                     <div>
                       <p
-                        className="text-sm font-semibold text-white tabular-nums"
+                        className="text-sm font-semibold text-zinc-900 tabular-nums"
                         data-testid="backup-strip-count"
                       >
                         {stats.stripCount} Foto Tersimpan · {stats.sessionCount} Sesi
                       </p>
-                      <p className="text-xs text-zinc-400 tabular-nums">
+                      <p className="text-xs text-zinc-500 tabular-nums">
                         Estimasi {stats.estimatedMB} MB di IndexedDB ·{' '}
                         {storagePersisted
                           ? 'Penyimpanan Persisten Aktif'
@@ -812,7 +812,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     type="button"
                     onClick={handleDownloadAllZip}
                     disabled={sessions.length === 0 || isExportingZip}
-                    className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-45 text-zinc-950 font-semibold text-xs flex items-center gap-2 transition whitespace-nowrap shrink-0"
+                    className="min-h-[44px] px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-45 text-white font-semibold text-xs flex items-center gap-2 transition whitespace-nowrap shrink-0 shadow-sm"
                   >
                     {isExportingZip ? (
                       <>
@@ -828,14 +828,14 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   </button>
                 </div>
 
-                <hr className="border-white/10" />
+                <hr className="border-zinc-200" />
 
                 <label className="flex items-center justify-between gap-4 min-h-[44px] cursor-pointer select-none">
                   <div>
-                    <p className="text-sm font-medium text-white">
+                    <p className="text-sm font-medium text-zinc-900">
                       Auto-Download ke folder Downloads
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className="text-xs text-zinc-500">
                       Unduh otomatis file PNG setiap kali 1 strip selesai dirender
                     </p>
                   </div>
@@ -843,26 +843,26 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     type="checkbox"
                     checked={draft.autoDownloadToDevice}
                     onChange={(e) => handleToggleAutoDownload(e.target.checked)}
-                    className="w-5 h-5 accent-rose-600 shrink-0 cursor-pointer"
+                    className="w-5 h-5 accent-zinc-900 shrink-0 cursor-pointer"
                   />
                 </label>
               </div>
 
               {shareFeedback && (
-                <p className="text-xs text-zinc-300 bg-black/40 border border-white/10 rounded-xl p-3">
+                <p className="text-xs text-zinc-700 bg-zinc-100 border border-zinc-200 rounded-xl p-3">
                   {shareFeedback}
                 </p>
               )}
 
               {/* Session List */}
               {loadingBackups ? (
-                <div className="py-10 flex items-center justify-center gap-2 text-xs text-zinc-400">
+                <div className="py-10 flex items-center justify-center gap-2 text-xs text-zinc-500">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Memuat riwayat backup...</span>
                 </div>
               ) : sessions.length === 0 ? (
-                <div className="py-10 text-center bg-black/40 border border-white/10 rounded-2xl px-4">
-                  <p className="text-sm font-medium text-zinc-300">
+                <div className="py-10 text-center bg-zinc-50 border border-zinc-200 rounded-2xl px-4">
+                  <p className="text-sm font-medium text-zinc-700">
                     Belum ada riwayat foto tersimpan
                   </p>
                   <p className="text-xs text-zinc-500 mt-1">
@@ -874,7 +874,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   {sessions.map((session) => (
                     <div
                       key={session.id}
-                      className="bg-black/40 border border-white/10 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="bg-zinc-50 border border-zinc-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {session.strips[0] && (
@@ -882,14 +882,14 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                             src={session.strips[0].dataUrl}
                             alt={`Thumbnail ${session.layoutName}`}
                             referrerPolicy="no-referrer"
-                            className="w-12 h-16 object-contain rounded-lg bg-zinc-900 border border-white/10 shrink-0"
+                            className="w-12 h-16 object-contain rounded-lg bg-zinc-100 border border-zinc-200 shrink-0"
                           />
                         )}
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold text-white truncate">
+                          <p className="text-sm font-semibold text-zinc-900 truncate">
                             {session.caption || session.layoutName}
                           </p>
-                          <p className="text-xs text-zinc-400 tabular-nums mt-0.5">
+                          <p className="text-xs text-zinc-500 tabular-nums mt-0.5">
                             {new Date(session.createdAt).toLocaleString('id-ID', {
                               day: '2-digit',
                               month: 'short',
@@ -906,14 +906,14 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setPreviewSession(session)}
-                          className="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-100 text-xs font-medium transition whitespace-nowrap"
+                          className="min-h-[40px] px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-xs font-medium transition whitespace-nowrap"
                         >
                           Preview
                         </button>
                         <button
                           type="button"
                           onClick={() => handleShareSessionToWhatsApp(session)}
-                          className="min-h-[40px] px-3 rounded-xl bg-emerald-700/90 hover:bg-emerald-600 text-white text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap"
+                          className="min-h-[40px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap shadow-xs"
                         >
                           <Share2 className="w-3.5 h-3.5" />
                           <span>Share WA</span>
@@ -922,7 +922,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                           type="button"
                           onClick={() => handleDeleteSingleSession(session.id)}
                           aria-label={`Hapus sesi ${session.caption || session.layoutName}`}
-                          className="min-h-[40px] w-10 rounded-xl bg-white/5 hover:bg-rose-950/70 border border-white/10 hover:border-rose-500/40 text-zinc-400 hover:text-rose-300 flex items-center justify-center transition"
+                          className="min-h-[40px] w-10 rounded-xl bg-zinc-100 hover:bg-rose-50 border border-zinc-200 hover:border-rose-300 text-zinc-500 hover:text-rose-600 flex items-center justify-center transition"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -934,9 +934,9 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
 
               {/* Preview Drawer inside modal */}
               {previewSession && (
-                <div className="bg-black/60 border border-white/15 rounded-2xl p-4 flex flex-col gap-3">
+                <div className="bg-zinc-100 border border-zinc-200 rounded-2xl p-4 flex flex-col gap-3">
                   <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-white">
+                    <p className="text-xs font-semibold text-zinc-900">
                       Pratinjau Sesi · {previewSession.strips.length} Strip
                       {previewSession.gifs && previewSession.gifs.length > 0
                         ? ` · ${previewSession.gifs.length} Animasi GIF`
@@ -945,7 +945,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setPreviewSession(null)}
-                      className="text-xs text-zinc-400 hover:text-white"
+                      className="text-xs text-zinc-500 hover:text-zinc-900"
                     >
                       Tutup Pratinjau
                     </button>
@@ -957,7 +957,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                           src={st.dataUrl}
                           alt={`Strip ${st.stripIndex}`}
                           referrerPolicy="no-referrer"
-                          className="h-44 w-auto object-contain rounded-lg bg-zinc-900 border border-white/10 shrink-0"
+                          className="h-44 w-auto object-contain rounded-lg bg-zinc-50 border border-zinc-200 shrink-0"
                         />
                         <button
                           type="button"
@@ -967,7 +967,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                               `LensaBooth-Strip-${st.stripIndex}.png`,
                             )
                           }
-                          className="text-[10px] text-zinc-300 hover:text-white flex items-center gap-1 bg-white/10 px-2 py-1 rounded-md"
+                          className="text-[10px] text-zinc-700 hover:text-zinc-900 flex items-center gap-1 bg-white border border-zinc-200 px-2 py-1 rounded-md"
                         >
                           <Download className="w-3 h-3" /> Unduh PNG
                         </button>
@@ -981,9 +981,9 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                               src={g.dataUrl}
                               alt={`Animasi GIF ${g.stripIndex}`}
                               referrerPolicy="no-referrer"
-                              className="h-44 w-auto object-contain rounded-lg bg-zinc-900 border border-rose-500/40 shrink-0"
+                              className="h-44 w-auto object-contain rounded-lg bg-zinc-50 border border-rose-300 shrink-0"
                             />
-                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-rose-600/90 text-[9px] font-semibold text-white">
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-rose-600 text-[9px] font-semibold text-white">
                               GIF
                             </span>
                           </div>
@@ -995,7 +995,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                                 `LensaBooth-Animasi-${g.stripIndex}.gif`,
                               )
                             }
-                            className="text-[10px] text-rose-300 hover:text-white flex items-center gap-1 bg-rose-600/20 border border-rose-500/30 px-2 py-1 rounded-md"
+                            className="text-[10px] text-rose-600 hover:text-rose-800 flex items-center gap-1 bg-rose-50 border border-rose-200 px-2 py-1 rounded-md"
                           >
                             <Download className="w-3 h-3" /> Unduh GIF
                           </button>
@@ -1007,12 +1007,12 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
 
               {/* Double-Confirmation Clear All History */}
               {sessions.length > 0 && (
-                <div className="border-t border-white/10 pt-4">
+                <div className="border-t border-zinc-200 pt-4">
                   {clearStep === 0 && (
                     <button
                       type="button"
                       onClick={handleConfirmClearAll}
-                      className="min-h-[44px] px-4 rounded-xl bg-white/5 hover:bg-rose-950/60 border border-white/10 hover:border-rose-500/40 text-rose-300 text-xs font-semibold flex items-center gap-2 transition"
+                      className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-rose-50 border border-zinc-200 hover:border-rose-300 text-rose-600 text-xs font-semibold flex items-center gap-2 transition"
                     >
                       <Trash2 className="w-4 h-4" />
                       <span>Hapus Semua Riwayat Backup</span>
@@ -1020,8 +1020,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   )}
 
                   {clearStep === 1 && (
-                    <div className="bg-rose-950/40 border border-rose-500/40 rounded-2xl p-4 flex flex-col gap-3">
-                      <p className="text-xs text-rose-100 leading-relaxed">
+                    <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-col gap-3">
+                      <p className="text-xs text-rose-800 leading-relaxed">
                         Konfirmasi 1 dari 2: Anda akan menghapus permanen seluruh {stats.stripCount} foto backup dari perangkat ini. Pastikan Anda sudah mengunduh arsip .ZIP jika diperlukan.
                       </p>
                       <div className="flex flex-wrap gap-2">
@@ -1035,7 +1035,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setClearStep(0)}
-                          className="min-h-[42px] px-4 rounded-xl bg-white/10 text-zinc-200 text-xs font-medium"
+                          className="min-h-[42px] px-4 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-zinc-800 text-xs font-medium"
                         >
                           Batal
                         </button>
@@ -1044,8 +1044,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                   )}
 
                   {clearStep === 2 && (
-                    <div className="bg-rose-950/70 border border-rose-500 rounded-2xl p-4 flex flex-col gap-3">
-                      <p className="text-xs font-semibold text-white">
+                    <div className="bg-rose-100 border border-rose-300 rounded-2xl p-4 flex flex-col gap-3">
+                      <p className="text-xs font-semibold text-rose-900">
                         Konfirmasi 2 dari 2 (Final): Hapus permanen semua riwayat? Tindakan ini tidak bisa dibatalkan.
                       </p>
                       <div className="flex flex-wrap gap-2">

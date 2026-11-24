@@ -246,8 +246,8 @@ test('dataUrlToBlob decodes Base64 PNG DataURL into exact binary PNG Blob and re
 
 test('dynamic viewfinder mask matches exact 1-slot aspect ratio and stays within HUD safe insets', () => {
   const strip3 = getLayoutSlotAspectRatio('strip-3');
-  assert.ok(Math.abs(strip3.ratio - 508 / 454) < 0.0001);
-  assert.equal(strip3.ratioLabel, '10:9');
+  assert.ok(Math.abs(strip3.ratio - 512 / 384) < 0.0001);
+  assert.equal(strip3.ratioLabel, '4:3');
 
   const grid4r = getLayoutSlotAspectRatio('4r-4grid');
   assert.ok(Math.abs(grid4r.ratio - 518 / 688) < 0.0001);

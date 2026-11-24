@@ -240,19 +240,19 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
   return (
     <div className="flex flex-col gap-8" data-testid="session-complete-view">
       {/* Top completion header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-800/90 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200/90 pb-5">
         <div>
-          <p className="text-xs font-mono text-zinc-400 tabular-nums">
+          <p className="text-xs font-mono text-zinc-500 tabular-nums">
             Sesi Selesai · {strips.length} Strip · {layoutSpec.name} ({layoutSpec.width}×{layoutSpec.height} px · 300 DPI)
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1.5">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900 mt-1.5">
             Semua Foto Siap Cetak & Unduh
           </h1>
         </div>
         <button
           type="button"
           onClick={onStartNewSession}
-          className="min-h-[48px] px-5 py-2.5 rounded-xl bg-white text-zinc-950 font-semibold text-sm hover:bg-zinc-200 active:scale-[0.98] transition flex items-center justify-center gap-2 whitespace-nowrap shrink-0"
+          className="min-h-[48px] px-5 py-2.5 rounded-xl bg-zinc-900 text-white font-semibold text-sm hover:bg-zinc-800 active:scale-[0.98] transition flex items-center justify-center gap-2 whitespace-nowrap shrink-0 shadow-sm"
         >
           <RotateCcw className="w-4 h-4" />
           <span>Mulai Sesi Baru</span>
@@ -263,12 +263,12 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
       <section aria-label="Daftar Semua Strip dan Animasi GIF Hasil Sesi">
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2 mb-3.5">
           <div className="flex items-center gap-3">
-            <h2 className="text-base font-semibold text-white">
+            <h2 className="text-base font-semibold text-zinc-900">
               Hasil Sesi Ini ({strips.length} Strip{gifs.length > 0 ? ` + ${gifs.length} GIF` : ''})
             </h2>
             {gifs.length > 0 && (
               <div
-                className="inline-flex p-0.5 rounded-lg bg-[#111113] border border-zinc-800 text-xs"
+                className="inline-flex p-0.5 rounded-lg bg-zinc-100 border border-zinc-200 text-xs"
                 role="group"
                 aria-label="Filter Tampilan Media"
               >
@@ -277,8 +277,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   onClick={() => setMediaTab('all')}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
                     mediaTab === 'all'
-                      ? 'bg-zinc-800 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   Semua ({strips.length + gifs.length})
@@ -288,8 +288,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   onClick={() => setMediaTab('strips')}
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
                     mediaTab === 'strips'
-                      ? 'bg-zinc-800 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   Strip ({strips.length})
@@ -300,7 +300,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition ${
                     mediaTab === 'gifs'
                       ? 'bg-rose-600 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   GIF ({gifs.length})
@@ -308,7 +308,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               </div>
             )}
           </div>
-          <span className="text-xs text-zinc-400">
+          <span className="text-xs text-zinc-500">
             Tersimpan otomatis di backup lokal perangkat
           </span>
         </div>
@@ -317,7 +317,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
         {(mediaTab === 'all' || mediaTab === 'strips') && (
           <div className="flex flex-col gap-2">
             {mediaTab === 'all' && gifs.length > 0 && (
-              <span className="text-xs font-semibold text-zinc-300">
+              <span className="text-xs font-semibold text-zinc-700">
                 Photo Strip Cetak 300 DPI ({strips.length})
               </span>
             )}
@@ -325,18 +325,18 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               {strips.map((strip) => (
                 <div
                   key={strip.id}
-                  className="bg-[#18181B] border border-zinc-800/90 rounded-2xl p-3 flex flex-col gap-3"
+                  className="bg-white border border-zinc-200/90 rounded-2xl p-3 flex flex-col gap-3 shadow-xs"
                 >
-                  <div className="flex-1 flex items-center justify-center bg-[#0F0F12] rounded-xl p-2 min-h-[190px]">
+                  <div className="flex-1 flex items-center justify-center bg-zinc-100/70 rounded-xl p-2 min-h-[190px]">
                     <img
                       src={strip.dataUrl}
                       alt={`Strip ${strip.stripIndex} dari ${strips.length}`}
                       referrerPolicy="no-referrer"
-                      className="max-h-[240px] w-auto object-contain rounded-md shadow-md"
+                      className="max-h-[240px] w-auto object-contain rounded-md shadow-sm"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-zinc-300 tabular-nums">
+                    <span className="text-xs font-medium text-zinc-700 tabular-nums">
                       Strip {strip.stripIndex}
                     </span>
                     <button
@@ -348,7 +348,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                         )
                       }
                       aria-label={`Download Strip ${strip.stripIndex}`}
-                      className="min-h-[38px] px-2.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap shrink-0"
+                      className="min-h-[38px] px-2.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap shrink-0"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>PNG</span>
@@ -366,7 +366,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
             {mediaTab === 'all' && (
               <div className="flex items-center gap-2">
                 <Sparkles className="w-3.5 h-3.5 text-rose-500" />
-                <span className="text-xs font-semibold text-rose-200">
+                <span className="text-xs font-semibold text-rose-600">
                   Animasi GIF Looping ({gifs.length})
                 </span>
               </div>
@@ -375,10 +375,10 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               {gifs.map((gif) => (
                 <div
                   key={gif.id}
-                  className="bg-[#18181B] border border-rose-500/25 rounded-2xl p-3 flex flex-col gap-3 relative overflow-hidden"
+                  className="bg-white border border-rose-200 rounded-2xl p-3 flex flex-col gap-3 relative overflow-hidden shadow-xs"
                 >
-                  <div className="flex-1 flex flex-col items-center justify-center bg-[#0F0F12] rounded-xl p-2 min-h-[190px] relative">
-                    <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-rose-600/90 text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm backdrop-blur-sm z-10">
+                  <div className="flex-1 flex flex-col items-center justify-center bg-zinc-100/70 rounded-xl p-2 min-h-[190px] relative">
+                    <div className="absolute top-2 left-2 px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-semibold flex items-center gap-1 shadow-sm z-10">
                       <Film className="w-2.5 h-2.5" />
                       <span>GIF</span>
                     </div>
@@ -386,12 +386,12 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                       src={gif.dataUrl}
                       alt={`Animasi GIF Strip ${gif.stripIndex}`}
                       referrerPolicy="no-referrer"
-                      className="max-h-[240px] w-auto object-contain rounded-md shadow-md"
+                      className="max-h-[240px] w-auto object-contain rounded-md shadow-sm"
                     />
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="text-xs font-medium text-zinc-300 tabular-nums block truncate">
+                      <span className="text-xs font-medium text-zinc-800 tabular-nums block truncate">
                         Animasi GIF {gif.stripIndex}
                       </span>
                       <span className="text-[10px] font-mono text-zinc-500 block truncate">
@@ -407,7 +407,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                         )
                       }
                       aria-label={`Download GIF Strip ${gif.stripIndex}`}
-                      className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap shrink-0"
+                      className="min-h-[38px] px-2.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap shrink-0 shadow-xs"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>GIF</span>
@@ -425,11 +425,11 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
         {/* Column A: Cetak Foto 4R Android */}
         <section
           aria-label="Cetak Foto 4R Android"
-          className="bg-[#18181B] border border-zinc-800/90 rounded-2xl p-5 flex flex-col gap-5"
+          className="bg-white border border-zinc-200/90 rounded-2xl p-5 flex flex-col gap-5 shadow-xs"
         >
           <div>
-            <h2 className="text-lg font-semibold text-white">Cetak Foto 4R (4×6 Inci)</h2>
-            <p className="text-xs text-zinc-400 mt-1 tabular-nums">
+            <h2 className="text-lg font-semibold text-zinc-900">Cetak Foto 4R (4×6 Inci)</h2>
+            <p className="text-xs text-zinc-500 mt-1 tabular-nums">
               Penyusun lembar cetak otomatis 1200×1800 px · {sheetPreviews.length} lembar × {copyCount} copy = {sheetPreviews.length * copyCount} halaman cetak
             </p>
           </div>
@@ -438,7 +438,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-3">
             {supportsModeSwitch && (
               <div
-                className="inline-flex p-1 rounded-xl bg-[#111113] border border-zinc-800"
+                className="inline-flex p-1 rounded-xl bg-zinc-100 border border-zinc-200"
                 role="group"
                 aria-label="Mode Susunan 4R"
               >
@@ -448,8 +448,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   aria-pressed={printMode === 'duplicate'}
                   className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
                     printMode === 'duplicate'
-                      ? 'bg-white text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   Mode Duplikat (2×)
@@ -460,8 +460,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   aria-pressed={printMode === 'pair'}
                   className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
                     printMode === 'pair'
-                      ? 'bg-white text-zinc-950'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   Mode Pasangan
@@ -470,15 +470,15 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
             )}
 
             {supportsModeSwitch && (
-              <label className="flex items-center gap-2.5 min-h-[44px] px-3 rounded-xl bg-[#111113] border border-zinc-800 cursor-pointer select-none">
+              <label className="flex items-center gap-2.5 min-h-[44px] px-3 rounded-xl bg-zinc-50 border border-zinc-200 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={showCutLines}
                   onChange={(e) => setShowCutLines(e.target.checked)}
-                  className="w-4 h-4 accent-rose-600"
+                  className="w-4 h-4 accent-zinc-900"
                 />
-                <Scissors className="w-3.5 h-3.5 text-zinc-400" />
-                <span className="text-xs font-medium text-zinc-200 whitespace-nowrap">
+                <Scissors className="w-3.5 h-3.5 text-zinc-500" />
+                <span className="text-xs font-medium text-zinc-700 whitespace-nowrap">
                   Garis Potong Tipis
                 </span>
               </label>
@@ -488,7 +488,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
           {/* 4R Sheet Visual Previews */}
           <div className="flex gap-3 overflow-x-auto pb-1 no-scrollbar">
             {isComposingPrint ? (
-              <div className="w-full h-[220px] rounded-xl bg-[#111113] border border-zinc-800 flex items-center justify-center gap-2 text-xs text-zinc-400">
+              <div className="w-full h-[220px] rounded-xl bg-zinc-50 border border-zinc-200 flex items-center justify-center gap-2 text-xs text-zinc-500">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 <span>Menyusun lembar cetak 4R...</span>
               </div>
@@ -496,16 +496,16 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               sheetPreviews.map((sheet, idx) => (
                 <div
                   key={idx}
-                  className="shrink-0 bg-[#111113] border border-zinc-800 rounded-xl p-2.5 flex flex-col items-center gap-2"
+                  className="shrink-0 bg-zinc-50 border border-zinc-200 rounded-xl p-2.5 flex flex-col items-center gap-2"
                 >
                   <img
                     src={sheet.dataUrl}
                     alt={sheet.label}
                     referrerPolicy="no-referrer"
                     data-testid={`print-sheet-preview-${idx + 1}`}
-                    className="h-[210px] w-auto object-contain rounded-md bg-white shadow"
+                    className="h-[210px] w-auto object-contain rounded-md bg-white shadow-xs"
                   />
-                  <span className="text-[11px] text-zinc-400 max-w-[160px] truncate tabular-nums">
+                  <span className="text-[11px] text-zinc-600 max-w-[160px] truncate tabular-nums">
                     {sheet.label}
                   </span>
                 </div>
@@ -514,23 +514,23 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
           </div>
 
           {/* Copy Count Selector */}
-          <div className="flex items-center justify-between bg-[#111113] border border-zinc-800 rounded-xl px-4 py-2.5">
+          <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-2.5">
             <div>
-              <p className="text-sm font-semibold text-white">Jumlah Copy</p>
-              <p className="text-xs text-zinc-400">Per lembar cetak 4R</p>
+              <p className="text-sm font-semibold text-zinc-900">Jumlah Copy</p>
+              <p className="text-xs text-zinc-500">Per lembar cetak 4R</p>
             </div>
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setCopyCount((c) => Math.max(1, c - 1))}
                 aria-label="Kurangi Jumlah Copy"
-                className="w-11 h-11 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition"
+                className="w-11 h-11 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-zinc-800 flex items-center justify-center transition"
               >
                 <Minus className="w-4 h-4" />
               </button>
               <span
                 data-testid="print-copy-count"
-                className="w-8 text-center font-mono text-lg font-semibold text-white tabular-nums"
+                className="w-8 text-center font-mono text-lg font-semibold text-zinc-900 tabular-nums"
               >
                 {copyCount}
               </span>
@@ -538,7 +538,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                 type="button"
                 onClick={() => setCopyCount((c) => Math.min(10, c + 1))}
                 aria-label="Tambah Jumlah Copy"
-                className="w-11 h-11 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white flex items-center justify-center transition"
+                className="w-11 h-11 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-zinc-800 flex items-center justify-center transition"
               >
                 <Plus className="w-4 h-4" />
               </button>
@@ -551,7 +551,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               type="button"
               onClick={handleShareToPrinterApp}
               disabled={isComposingPrint || sheetPreviews.length === 0}
-              className="min-h-[52px] px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition whitespace-nowrap"
+              className="min-h-[52px] px-4 py-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition whitespace-nowrap shadow-sm"
             >
               <Share2 className="w-4 h-4 shrink-0" />
               <span>Kirim ke App Printer</span>
@@ -561,7 +561,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               type="button"
               onClick={handleAndroidPrint}
               disabled={isComposingPrint || sheetPreviews.length === 0}
-              className="min-h-[52px] px-4 py-3 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-50 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition whitespace-nowrap"
+              className="min-h-[52px] px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-50 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition whitespace-nowrap shadow-sm"
             >
               <Printer className="w-4 h-4 shrink-0" />
               <span>Cetak via Android Print</span>
@@ -569,7 +569,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
           </div>
 
           {printNotice && (
-            <p className="text-xs text-zinc-300 bg-[#111113] border border-zinc-800 rounded-xl p-3 leading-relaxed">
+            <p className="text-xs text-zinc-600 bg-zinc-50 border border-zinc-200 rounded-xl p-3 leading-relaxed">
               {printNotice}
             </p>
           )}
@@ -578,14 +578,14 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
         {/* Column B: Scan 1 QR Code untuk Semua Strip & GIF */}
         <section
           aria-label="Scan 1 QR Code untuk Semua Strip dan GIF"
-          className="bg-[#18181B] border border-zinc-800/90 rounded-2xl p-5 flex flex-col gap-5"
+          className="bg-white border border-zinc-200/90 rounded-2xl p-5 flex flex-col gap-5 shadow-xs"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-white">
+              <h2 className="text-lg font-semibold text-zinc-900">
                 Scan 1 QR untuk Strip & GIF
               </h2>
-              <p className="text-xs text-zinc-400 mt-1">
+              <p className="text-xs text-zinc-500 mt-1">
                 Unggah paralel ke ImgBB · Hapus otomatis {expirationLabel}
               </p>
             </div>
@@ -593,7 +593,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               type="button"
               onClick={() => onOpenOperatorSettings('imgbb')}
               aria-label="Atur ImgBB API Key"
-              className="min-h-[40px] px-3 rounded-xl bg-[#111113] border border-zinc-800 hover:border-zinc-600 text-xs font-medium text-zinc-300 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] px-3 rounded-xl bg-zinc-100 border border-zinc-200 hover:bg-zinc-200 text-xs font-medium text-zinc-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
               <Settings className="w-3.5 h-3.5" />
               <span>Atur ImgBB</span>
@@ -601,15 +601,15 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
           </div>
 
           {uploadedResults.length === 0 && uploadedGifs.length === 0 ? (
-            <div className="bg-[#111113] border border-zinc-800 rounded-2xl p-6 flex flex-col items-center text-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
-                <QrCode className="w-7 h-7 text-zinc-300" />
+            <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-6 flex flex-col items-center text-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-zinc-100 border border-zinc-200 flex items-center justify-center">
+                <QrCode className="w-7 h-7 text-zinc-700" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-white">
+                <p className="text-sm font-semibold text-zinc-900">
                   Buat 1 QR Code Galeri Pelanggan
                 </p>
-                <p className="text-xs text-zinc-400 mt-1 max-w-sm leading-relaxed">
+                <p className="text-xs text-zinc-500 mt-1 max-w-sm leading-relaxed">
                   Seluruh {strips.length} strip {gifs.length > 0 ? `dan ${gifs.length} animasi GIF ` : ''}akan diunggah paralel ke ImgBB dan digabung ke 1 tautan galeri mobile yang bisa langsung di-scan pelanggan.
                 </p>
               </div>
@@ -619,7 +619,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                 onClick={handleUploadAndGenerateQr}
                 disabled={isUploadingQr}
                 data-testid="upload-qr-button"
-                className="min-h-[52px] px-6 py-3 rounded-xl bg-white hover:bg-zinc-200 disabled:opacity-60 text-zinc-950 font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition whitespace-nowrap"
+                className="min-h-[52px] px-6 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white font-semibold text-sm flex items-center justify-center gap-2 active:scale-[0.98] transition whitespace-nowrap shadow-sm"
               >
                 {isUploadingQr ? (
                   <>
@@ -639,7 +639,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               {uploadError && (
                 <div
                   role="alert"
-                  className="w-full text-left bg-rose-950/50 border border-rose-500/40 rounded-xl p-3.5 text-xs text-rose-200 flex flex-col gap-2.5"
+                  className="w-full text-left bg-rose-50 border border-rose-200 rounded-xl p-3.5 text-xs text-rose-800 flex flex-col gap-2.5"
                 >
                   <p>{uploadError}</p>
                   {!settings.imgbbApiKey.trim() && (
@@ -658,7 +658,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
             <div className="flex flex-col gap-4">
               {/* Tab switcher: 1 QR Semua Media vs Cadangan QR Per Item */}
               <div
-                className="grid grid-cols-2 gap-1 p-1 bg-[#111113] rounded-xl border border-zinc-800"
+                className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 rounded-xl border border-zinc-200"
                 role="tablist"
                 aria-label="Mode QR Code"
               >
@@ -669,8 +669,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   onClick={() => setQrTab('single')}
                   className={`min-h-[42px] rounded-lg text-xs font-semibold transition ${
                     qrTab === 'single'
-                      ? 'bg-zinc-800 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   1 QR Semua Media ({uploadedResults.length + uploadedGifs.length})
@@ -682,8 +682,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   onClick={() => setQrTab('per-strip')}
                   className={`min-h-[42px] rounded-lg text-xs font-semibold transition ${
                     qrTab === 'per-strip'
-                      ? 'bg-zinc-800 text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
+                      ? 'bg-zinc-900 text-white'
+                      : 'text-zinc-600 hover:text-zinc-900'
                   }`}
                 >
                   QR Per Item (Cadangan)
@@ -691,24 +691,24 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
               </div>
 
               {qrTab === 'single' ? (
-                <div className="bg-[#111113] border border-zinc-800 rounded-2xl p-5 flex flex-col items-center gap-4">
+                <div className="bg-zinc-50 border border-zinc-200 rounded-2xl p-5 flex flex-col items-center gap-4">
                   <QrCodeCanvas
                     value={galleryUrl}
                     size={220}
                     label="QR Code Galeri Semua Strip dan Animasi GIF"
                   />
-                  <p className="text-xs text-zinc-400 text-center max-w-xs leading-relaxed">
+                  <p className="text-xs text-zinc-600 text-center max-w-xs leading-relaxed">
                     Arahkan kamera HP pelanggan ke QR Code di atas untuk membuka galeri dan mengunduh semua {uploadedResults.length} strip foto{uploadedGifs.length > 0 ? ` sekaligus ${uploadedGifs.length} file animasi GIF` : ''} dari 1 tautan yang sama.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2 w-full">
                     <button
                       type="button"
                       onClick={handleCopyGalleryLink}
-                      className="min-h-[44px] px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap"
+                      className="min-h-[44px] px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap"
                     >
                       {copiedLink ? (
                         <>
-                          <Check className="w-4 h-4 text-emerald-400" />
+                          <Check className="w-4 h-4 text-emerald-600" />
                           <span>Link Tersalin</span>
                         </>
                       ) : (
@@ -720,7 +720,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                     </button>
                     <a
                       href={galleryUrl}
-                      className="min-h-[44px] px-4 rounded-xl bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap"
+                      className="min-h-[44px] px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap"
                     >
                       <ExternalLink className="w-4 h-4" />
                       <span>Buka Galeri</span>
@@ -732,9 +732,9 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   {uploadedResults.map((res) => (
                     <div
                       key={`strip-${res.stripIndex}`}
-                      className="bg-[#111113] border border-zinc-800 rounded-2xl p-4 flex flex-col items-center gap-3"
+                      className="bg-zinc-50 border border-zinc-200 rounded-2xl p-4 flex flex-col items-center gap-3"
                     >
-                      <span className="text-xs font-semibold text-zinc-200">
+                      <span className="text-xs font-semibold text-zinc-800">
                         Photo Strip {res.stripIndex}
                       </span>
                       <QrCodeCanvas
@@ -746,7 +746,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                         href={res.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-zinc-400 hover:text-white underline underline-offset-4"
+                        className="text-xs text-zinc-600 hover:text-zinc-900 underline underline-offset-4"
                       >
                         Buka Foto Langsung
                       </a>
@@ -756,11 +756,11 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                   {uploadedGifs.map((res) => (
                     <div
                       key={`gif-${res.stripIndex}`}
-                      className="bg-[#111113] border border-rose-500/25 rounded-2xl p-4 flex flex-col items-center gap-3"
+                      className="bg-rose-50/50 border border-rose-200 rounded-2xl p-4 flex flex-col items-center gap-3"
                     >
                       <div className="flex items-center gap-1.5">
                         <Sparkles className="w-3 h-3 text-rose-500" />
-                        <span className="text-xs font-semibold text-rose-200">
+                        <span className="text-xs font-semibold text-rose-700">
                           Animasi GIF {res.stripIndex}
                         </span>
                       </div>
@@ -773,7 +773,7 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                         href={res.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-rose-300 hover:text-rose-100 underline underline-offset-4"
+                        className="text-xs text-rose-600 hover:text-rose-800 underline underline-offset-4"
                       >
                         Buka GIF Langsung
                       </a>

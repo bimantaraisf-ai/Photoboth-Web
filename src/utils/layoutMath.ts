@@ -41,12 +41,12 @@ export const LAYOUT_SPECS: Record<LayoutId, LayoutSpec> = {
     height: 1800,
     slotCount: 3,
     slots: [
-      { x: 46, y: 54, w: 508, h: 454, radius: 12 },
-      { x: 46, y: 538, w: 508, h: 454, radius: 12 },
-      { x: 46, y: 1022, w: 508, h: 454, radius: 12 },
+      { x: 44, y: 56, w: 512, h: 384, radius: 12 },
+      { x: 44, y: 476, w: 512, h: 384, radius: 12 },
+      { x: 44, y: 896, w: 512, h: 384, radius: 12 },
     ],
-    footerY: 1496,
-    footerHeight: 274,
+    footerY: 1316,
+    footerHeight: 448,
   },
   'strip-4': {
     id: 'strip-4',
@@ -449,7 +449,8 @@ export function getLayoutSlotAspectRatio(layoutId: LayoutId): {
 
   // Express clean human-friendly approximate ratio label
   let ratioLabel = `${Math.round(ratio * 10) / 10}:1`;
-  if (Math.abs(ratio - 3 / 4) < 0.04) ratioLabel = '3:4';
+  if (Math.abs(ratio - 4 / 3) < 0.04) ratioLabel = '4:3';
+  else if (Math.abs(ratio - 3 / 4) < 0.04) ratioLabel = '3:4';
   else if (Math.abs(ratio - 3 / 2) < 0.06) ratioLabel = '3:2';
   else if (Math.abs(ratio - 10 / 9) < 0.05) ratioLabel = '10:9';
   else if (Math.abs(ratio - 8 / 9) < 0.05) ratioLabel = '8:9';

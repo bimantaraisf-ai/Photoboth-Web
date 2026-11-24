@@ -9,6 +9,8 @@ import {
   ImagePlus,
   Layers,
   LayoutGrid,
+  Maximize2,
+  Minimize2,
   RefreshCw,
   Settings,
   Smile,
@@ -93,6 +95,7 @@ interface ExtendedTrackCapabilities extends MediaTrackCapabilities {
   exposureCompensation?: { min: number; max: number; step?: number };
   focusMode?: string[];
   pointsOfInterest?: boolean;
+  zoom?: { min: number; max: number; step?: number };
 }
 
 interface FocusOverlayState {
@@ -191,6 +194,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
   const [selectedBackground, setSelectedBackground] = useState<VirtualBackgroundId>('none');
   const [selectedArEffect, setSelectedArEffect] = useState<FaceArEffectId>('none');
+  const [viewfinderMode, setViewfinderMode] = useState<'wide' | 'fit'>('wide');
   const [customBackgroundDataUrl, setCustomBackgroundDataUrl] = useState<string | null>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -241,8 +245,8 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   const maskBox = useMemo(() => {
     const isMobile = viewportSize.w < 640;
     return computeViewfinderMaskBox(viewportSize.w, viewportSize.h, slotAspect.ratio, {
-      top: isMobile ? 84 : 92,
-      bottom: isMobile ? 120 : 126,
+      top: isMobile ? 104 : 112,
+      bottom: isMobile ? 124 : 130,
       left: isMobile ? 20 : 92,
       right: isMobile ? 78 : 104,
     });
@@ -355,6 +359,17 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           if (typeof track.getCapabilities === 'function') {
             try {
               const caps = track.getCapabilities() as ExtendedTrackCapabilities;
+              // Set hardware track to widest FOV (minimum zoom)
+              if (caps.zoom && typeof caps.zoom.min === 'number') {
+                try {
+                  await track.applyConstraints({
+                    advanced: [{ zoom: caps.zoom.min } as any],
+                  });
+                } catch {
+                  // Ignore if unsupported
+                }
+              }
+
               if (
                 caps.exposureCompensation &&
                 typeof caps.exposureCompensation.min === 'number' &&
@@ -591,22 +606,8 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           infCtx.drawImage(video, 0, 0, infW, infH);
 
           if (selectedBackground !== 'none') {
-            if (maskImageDataRef.current) {
-              const success = service.segmentVideoFrame(
-                inferenceCanvas,
-                timeMs,
-                maskImageDataRef.current.data,
-                infW,
-                infH,
-              );
-              if (success) {
-                const maskCtx = maskCanvas.getContext('2d');
-                if (maskCtx) {
-                  maskCtx.putImageData(maskImageDataRef.current, 0, 0);
-                  hasValidMaskRef.current = true;
-                }
-              }
-            }
+            const success = service.segmentVideoToCanvas(video, timeMs, maskCanvas);
+            hasValidMaskRef.current = success;
           } else {
             hasValidMaskRef.current = false;
           }
@@ -931,7 +932,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       ref={stageRef}
       aria-label="Kamera Photobooth Fullscreen"
       data-testid="fullscreen-camera-stage"
-      className="relative h-dvh w-screen overflow-hidden bg-[#070709] text-white select-none"
+      className="relative h-dvh w-screen overflow-hidden bg-[#F7F8FA] text-zinc-900 select-none"
     >
       {/* Hidden file input for manual photo upload / camera fallback */}
       <input
@@ -975,7 +976,9 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 transform: mirrored ? 'scaleX(-1)' : 'none',
                 opacity: effectsActive ? 0 : 1,
               }}
-              className="w-full h-full object-cover transition-[filter] duration-150"
+              className={`w-full h-full ${
+                viewfinderMode === 'fit' ? 'object-contain' : 'object-cover'
+              } transition-[filter] duration-150`}
             />
             {effectsActive && (
               <canvas
@@ -985,13 +988,15 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                   filter: liveFilterCss,
                   transform: mirrored ? 'scaleX(-1)' : 'none',
                 }}
-                className="absolute inset-0 w-full h-full object-cover transition-[filter] duration-150"
+                className={`absolute inset-0 w-full h-full ${
+                  viewfinderMode === 'fit' ? 'object-contain' : 'object-cover'
+                } transition-[filter] duration-150`}
               />
             )}
           </>
         ) : (
           <div
-            className="w-full h-full bg-[radial-gradient(circle_at_50%_38%,rgba(39,39,46,0.92)_0%,rgba(9,9,12,1)_72%)]"
+            className="w-full h-full bg-[#F3F4F6]"
             aria-hidden="true"
           />
         )}
@@ -1008,18 +1013,18 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           top: `${maskBox.y}px`,
           width: `${maskBox.width}px`,
           height: `${maskBox.height}px`,
-          boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.56)',
+          boxShadow: '0 0 0 9999px rgba(247, 248, 250, 0.72)',
         }}
         className="absolute z-10 pointer-events-none rounded-2xl transition-[left,top,width,height] duration-200 ease-out"
       >
         {/* Subtle hairline outline */}
-        <div className="absolute inset-0 rounded-2xl border border-white/25" />
+        <div className="absolute inset-0 rounded-2xl border border-zinc-400/35" />
 
         {/* Subtle rule-of-thirds composition hairlines */}
-        <div className="absolute inset-y-0 left-1/3 w-px bg-white/10" />
-        <div className="absolute inset-y-0 left-2/3 w-px bg-white/10" />
-        <div className="absolute inset-x-0 top-1/3 h-px bg-white/10" />
-        <div className="absolute inset-x-0 top-2/3 h-px bg-white/10" />
+        <div className="absolute inset-y-0 left-1/3 w-px bg-zinc-900/10" />
+        <div className="absolute inset-y-0 left-2/3 w-px bg-zinc-900/10" />
+        <div className="absolute inset-x-0 top-1/3 h-px bg-zinc-900/10" />
+        <div className="absolute inset-x-0 top-2/3 h-px bg-zinc-900/10" />
 
         {/* Precision corner brackets in theme accent color */}
         <span
@@ -1039,13 +1044,13 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           style={{ borderColor: accent.bracketColor }}
         />
 
-        {/* Subtle area print framing label above crop frame */}
-        <div className="absolute -top-6 inset-x-0 flex items-center justify-between text-[11px] text-white/75 px-1 tabular-nums">
+        {/* Subtle area print framing label above crop frame - safe from top bar collision */}
+        <div className="absolute -top-7 inset-x-0 flex items-center justify-between text-[11px] text-zinc-600 font-medium px-1 tabular-nums">
           <span className="truncate">
             Area Cetak · {layout.name} ({slotAspect.ratioLabel})
           </span>
           {Math.abs(exposureValue) >= 0.05 && (
-            <span className="font-mono text-white/90 shrink-0 ml-2">
+            <span className="font-mono text-zinc-900 font-semibold shrink-0 ml-2">
               EV {exposureValue > 0 ? `+${exposureValue.toFixed(1)}` : exposureValue.toFixed(1)}
             </span>
           )}
@@ -1063,15 +1068,15 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           }}
           className="absolute z-20 flex items-center justify-center p-4 pointer-events-none"
         >
-          <div className="pointer-events-auto max-w-xs w-full backdrop-blur-md bg-black/50 border border-white/20 rounded-2xl p-5 text-center shadow-2xl flex flex-col items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center">
-              <CameraOff className="w-5 h-5 text-white/80" />
+          <div className="pointer-events-auto max-w-xs w-full backdrop-blur-md bg-white/95 border border-zinc-200/90 rounded-2xl p-5 text-center shadow-lg flex flex-col items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-zinc-100 border border-zinc-200 flex items-center justify-center">
+              <CameraOff className="w-5 h-5 text-zinc-600" />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-white">
+              <h2 className="text-sm font-semibold text-zinc-900">
                 {cameraEnabled ? 'Kamera Tidak Tersedia' : 'Kamera Dimatikan'}
               </h2>
-              <p className="text-xs text-white/70 mt-1 leading-relaxed">
+              <p className="text-xs text-zinc-500 mt-1 leading-relaxed">
                 {cameraError ??
                   'Nyalakan kamera atau unggah foto langsung dari galeri perangkat.'}
               </p>
@@ -1088,7 +1093,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               <button
                 type="button"
                 onClick={() => setCameraEnabled(true)}
-                className="min-h-[44px] px-3.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap"
+                className="min-h-[44px] px-3.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-800 text-xs font-medium flex items-center gap-1.5 transition whitespace-nowrap"
               >
                 <Camera className="w-4 h-4" />
                 <span>Aktifkan</span>
@@ -1112,7 +1117,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         >
           {/* Focus Square / Circle Reticle */}
           <div
-            className="w-20 h-20 rounded-2xl border-2 relative flex items-center justify-center pointer-events-none shadow-[0_0_24px_rgba(0,0,0,0.45)]"
+            className="w-20 h-20 rounded-2xl border-2 relative flex items-center justify-center pointer-events-none shadow-[0_0_24px_rgba(0,0,0,0.18)]"
             style={{ borderColor: accent.focusReticle }}
           >
             <span
@@ -1126,14 +1131,14 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             data-testid="exposure-slider-panel"
             className={`absolute top-1/2 -translate-y-1/2 ${
               placeSliderOnLeft ? '-left-14' : '-right-14'
-            } backdrop-blur-md bg-black/55 border border-white/20 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-2 shadow-xl`}
+            } backdrop-blur-md bg-white/95 border border-zinc-200 rounded-2xl py-2.5 px-2 flex flex-col items-center gap-2 shadow-lg`}
           >
             <button
               type="button"
               onClick={() => applyExposureCompensation(0)}
               aria-label="Reset Kecerahan Exposure ke 0"
               title="Reset Exposure (0 EV)"
-              className="w-7 h-7 rounded-lg hover:bg-white/15 flex items-center justify-center transition"
+              className="w-7 h-7 rounded-lg hover:bg-zinc-100 flex items-center justify-center transition"
               style={{ color: accent.sliderAccent }}
             >
               <Sun className="w-4 h-4" />
@@ -1156,10 +1161,8 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               />
             </div>
 
-            <span className="text-[10px] font-mono text-white/85 tabular-nums">
-              {exposureValue > 0
-                ? `+${exposureValue.toFixed(1)}`
-                : exposureValue.toFixed(1)}
+            <span className="text-[10px] font-mono text-zinc-600 font-semibold tabular-nums">
+              {exposureValue > 0 ? `+${exposureValue.toFixed(1)}` : exposureValue.toFixed(1)}
             </span>
           </div>
         </div>
@@ -1169,17 +1172,17 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       {(countdownValue !== null || activePoseLabel) && (
         <div
           aria-live="assertive"
-          className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-black/25 pointer-events-none select-none"
+          className="absolute inset-0 z-25 flex flex-col items-center justify-center bg-white/20 pointer-events-none select-none"
         >
           {activePoseLabel && (
-            <p className="text-sm sm:text-base font-semibold tracking-wide text-white backdrop-blur-md bg-black/55 border border-white/20 px-4 py-1.5 rounded-xl mb-3">
+            <p className="text-sm sm:text-base font-semibold tracking-wide text-zinc-900 backdrop-blur-md bg-white/95 border border-zinc-200 px-4 py-1.5 rounded-xl mb-3 shadow-md">
               {activePoseLabel}
             </p>
           )}
           {countdownValue !== null && (
             <div
               key={countdownValue}
-              className="font-mono font-bold text-white text-[7.5rem] sm:text-[9.5rem] leading-none tabular-nums drop-shadow-[0_10px_35px_rgba(0,0,0,0.8)] animate-countdown-pop"
+              className="font-mono font-bold text-zinc-900 text-[7.5rem] sm:text-[9.5rem] leading-none tabular-nums drop-shadow-[0_4px_16px_rgba(0,0,0,0.18)] animate-countdown-pop"
             >
               {countdownValue}
             </div>
@@ -1190,12 +1193,12 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       {/* Retake target helper banner */}
       {retakeTargetIndex !== null && !isCapturingSequence && (
         <div className="absolute top-[74px] inset-x-4 z-25 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto backdrop-blur-md bg-black/65 border border-rose-400/60 text-white text-xs font-medium px-3.5 py-2 rounded-xl flex items-center gap-3 shadow-lg">
+          <div className="pointer-events-auto backdrop-blur-md bg-white/95 border border-rose-300 text-zinc-800 text-xs font-medium px-3.5 py-2 rounded-xl flex items-center gap-3 shadow-md">
             <span>Mode Retake Pose {retakeTargetIndex + 1}</span>
             <button
               type="button"
               onClick={onCancelRetake}
-              className="px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-[11px] transition"
+              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] transition"
             >
               Batal
             </button>
@@ -1205,7 +1208,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
       {/* 5. TOP FLOATING FROSTED GLASS BAR */}
       <header className="absolute top-3 inset-x-3 sm:top-4 sm:inset-x-5 z-20 pointer-events-none">
-        <div className="pointer-events-auto backdrop-blur-md bg-black/35 border border-white/20 text-white rounded-2xl px-2.5 sm:px-4 h-[58px] flex items-center justify-between gap-2 sm:gap-4 shadow-xl">
+        <div className="pointer-events-auto backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-2.5 sm:px-4 h-[58px] flex items-center justify-between gap-2 sm:gap-4 shadow-sm">
           {/* Left: Event Branding (Logo + Event Title) */}
           <button
             type="button"
@@ -1226,18 +1229,18 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 src={settings.eventLogoDataUrl}
                 alt={`Logo ${brandTitle}`}
                 referrerPolicy="no-referrer"
-                className="w-9 h-9 rounded-xl object-cover border border-white/25 shrink-0"
+                className="w-9 h-9 rounded-xl object-cover border border-zinc-200 shrink-0"
               />
             )}
             <div className="min-w-0">
               <p
                 data-testid="topbar-event-title"
-                className="font-serif text-sm sm:text-base font-semibold tracking-tight text-white truncate max-w-[140px] sm:max-w-[260px]"
+                className="font-serif text-sm sm:text-base font-semibold tracking-tight text-zinc-900 truncate max-w-[140px] sm:max-w-[260px]"
               >
                 {brandTitle}
               </p>
               {settings.eventSubtitle && (
-                <p className="hidden md:block text-[11px] text-white/70 truncate max-w-[240px]">
+                <p className="hidden md:block text-[11px] text-zinc-500 truncate max-w-[240px]">
                   {settings.eventSubtitle}
                 </p>
               )}
@@ -1245,27 +1248,27 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           </button>
 
           {/* Center: Clean Strip & Pose Progress Status */}
-          <div className="hidden sm:flex items-center gap-2 text-xs text-white/85 tabular-nums whitespace-nowrap shrink-0">
-            <span className="font-semibold text-white" data-testid="strip-progress-label">
+          <div className="hidden sm:flex items-center gap-2 text-xs text-zinc-600 tabular-nums whitespace-nowrap shrink-0">
+            <span className="font-semibold text-zinc-900" data-testid="strip-progress-label">
               Strip {currentStripNumber}/{totalStrips}
             </span>
-            <span aria-hidden="true" className="text-white/40">
+            <span aria-hidden="true" className="text-zinc-300">
               ·
             </span>
-            <span className="text-white/80">
+            <span className="text-zinc-600">
               {filledCount}/{layout.slotCount} Pose
             </span>
-            <span aria-hidden="true" className="text-white/40 hidden lg:inline">
+            <span aria-hidden="true" className="text-zinc-300 hidden lg:inline">
               ·
             </span>
-            <span className="text-white/70 hidden lg:inline">{filterSpec.name}</span>
+            <span className="text-zinc-500 hidden lg:inline">{filterSpec.name}</span>
           </div>
 
           {/* Right: Quick Camera / Flip / Mirror / Operator Gear Icon Controls */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {/* Mobile compact strip indicator */}
             <span
-              className="sm:hidden text-[11px] font-semibold text-white/90 tabular-nums mr-1 whitespace-nowrap"
+              className="sm:hidden text-[11px] font-semibold text-zinc-900 tabular-nums mr-1 whitespace-nowrap"
               data-testid="strip-progress-mobile"
             >
               {currentStripNumber}/{totalStrips}
@@ -1280,7 +1283,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               className={`min-w-[44px] min-h-[44px] px-2.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium transition ${
                 activePopover === 'camera' || selectedDeviceInfo
                   ? accent.activeGlass
-                  : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                  : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
               }`}
             >
               <Video className="w-4 h-4 shrink-0" />
@@ -1291,10 +1294,31 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
             <button
               type="button"
+              onClick={() => setViewfinderMode((m) => (m === 'wide' ? 'fit' : 'wide'))}
+              aria-label={viewfinderMode === 'wide' ? 'Mode Wide (Lega)' : 'Mode Fit (Sensor Penuh)'}
+              title={viewfinderMode === 'wide' ? 'Mode Wide (Lega)' : 'Mode Fit (Sensor Penuh)'}
+              className={`min-w-[44px] min-h-[44px] px-2 rounded-xl border flex items-center justify-center gap-1 text-xs font-medium transition ${
+                viewfinderMode === 'wide'
+                  ? 'bg-zinc-900 text-white border-zinc-900 shadow-sm'
+                  : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
+              }`}
+            >
+              {viewfinderMode === 'wide' ? (
+                <Maximize2 className="w-4 h-4" />
+              ) : (
+                <Minimize2 className="w-4 h-4" />
+              )}
+              <span className="hidden md:inline text-[11px] font-semibold">
+                {viewfinderMode === 'wide' ? 'Wide' : 'Fit'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleFlipCamera}
               aria-label="Flip Kamera Depan atau Belakang"
               title="Flip Kamera"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/80 text-zinc-800 flex items-center justify-center transition"
             >
               <RefreshCw className="w-4 h-4" />
             </button>
@@ -1308,7 +1332,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               className={`min-w-[44px] min-h-[44px] rounded-xl border flex items-center justify-center transition ${
                 mirrored
                   ? accent.activeGlass
-                  : 'bg-white/10 hover:bg-white/20 border-white/15 text-white/80'
+                  : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
               }`}
             >
               <FlipHorizontal2 className="w-4 h-4" />
@@ -1322,7 +1346,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               }}
               aria-label="Buka Pengaturan Operator"
               title="Pengaturan Operator"
-              className="min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition"
+              className="min-w-[44px] min-h-[44px] rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-200/80 text-zinc-800 flex items-center justify-center transition"
             >
               <Settings className="w-4 h-4" />
             </button>
@@ -1335,7 +1359,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         aria-label="Kontrol Cepat Kamera"
         className="absolute right-3 sm:right-5 top-1/2 -translate-y-1/2 z-20"
       >
-        <div className="backdrop-blur-md bg-black/35 border border-white/20 text-white rounded-2xl p-1.5 flex flex-col gap-1.5 shadow-xl">
+        <div className="backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-800 rounded-2xl p-1.5 flex flex-col gap-1.5 shadow-sm">
           <button
             type="button"
             onClick={() => togglePopover('layout')}
@@ -1344,7 +1368,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
               activePopover === 'layout'
                 ? accent.activeGlass
-                : 'bg-white/5 hover:bg-white/15 border-transparent text-white/90'
+                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
             }`}
           >
             <LayoutGrid className="w-4 h-4" />
@@ -1359,7 +1383,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
               activePopover === 'frame'
                 ? accent.activeGlass
-                : 'bg-white/5 hover:bg-white/15 border-transparent text-white/90'
+                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
             }`}
           >
             <Frame className="w-4 h-4" />
@@ -1374,7 +1398,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
               activePopover === 'timer'
                 ? accent.activeGlass
-                : 'bg-white/5 hover:bg-white/15 border-transparent text-white/90'
+                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
             }`}
           >
             <Timer className="w-4 h-4" />
@@ -1391,7 +1415,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
               activePopover === 'filter' || filterId !== 'normal'
                 ? accent.activeGlass
-                : 'bg-white/5 hover:bg-white/15 border-transparent text-white/90'
+                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
             }`}
           >
             <Contrast className="w-4 h-4" />
@@ -1406,7 +1430,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
               activePopover === 'background' || selectedBackground !== 'none'
                 ? accent.activeGlass
-                : 'bg-white/5 hover:bg-white/15 border-transparent text-white/90'
+                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
             }`}
           >
             <Sparkles className="w-4 h-4" />
@@ -1421,7 +1445,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`w-[54px] min-h-[54px] rounded-xl border flex flex-col items-center justify-center gap-1 transition ${
               activePopover === 'ar-effect' || selectedArEffect !== 'none'
                 ? accent.activeGlass
-                : 'bg-white/5 hover:bg-white/15 border-transparent text-white/90'
+                : 'bg-zinc-50 hover:bg-zinc-100 border-transparent text-zinc-700'
             }`}
           >
             <Smile className="w-4 h-4" />
@@ -1432,7 +1456,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
       {/* 7. BOTTOM FLOATING FROSTED GLASS DOCK (Strip Count Left — Big Shutter Center — Gallery/Upload Right) */}
       <footer className="absolute bottom-3 inset-x-3 sm:bottom-5 sm:inset-x-6 z-20 pointer-events-none flex justify-center">
-        <div className="pointer-events-auto w-full max-w-xl backdrop-blur-md bg-black/35 border border-white/20 text-white rounded-2xl px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shadow-2xl">
+        <div className="pointer-events-auto w-full max-w-xl backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shadow-md">
           {/* Left: Session Strip Count Selector */}
           <button
             type="button"
@@ -1442,7 +1466,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`min-h-[52px] min-w-[96px] sm:min-w-[122px] px-3 rounded-xl border flex items-center justify-center gap-2 transition whitespace-nowrap ${
               activePopover === 'strips'
                 ? accent.activeGlass
-                : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
             }`}
           >
             <Layers className="w-4 h-4 shrink-0" />
@@ -1450,7 +1474,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               <span className="block text-xs font-bold leading-tight tabular-nums">
                 {totalStrips} Strip
               </span>
-              <span className="block text-[10px] text-white/70 leading-tight tabular-nums">
+              <span className="block text-[10px] text-zinc-500 leading-tight tabular-nums">
                 Ke-{currentStripNumber} · {filledCount}/{layout.slotCount}
               </span>
             </div>
@@ -1469,10 +1493,10 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                     : `Mulai Multi-Capture ${layout.slotCount} Pose`
                 }
                 data-testid="shutter-button"
-                className={`group relative w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full border-[3px] ${accent.shutterOuterRing} bg-black/30 disabled:border-white/25 disabled:cursor-not-allowed flex items-center justify-center shadow-2xl active:scale-95 transition shrink-0`}
+                className={`group relative w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full border-[3px] ${accent.shutterOuterRing} bg-zinc-100 disabled:border-zinc-300 disabled:cursor-not-allowed flex items-center justify-center shadow-lg active:scale-95 transition shrink-0`}
               >
                 <span
-                  className={`w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] rounded-full ${accent.shutterCore} group-hover:scale-[0.96] group-disabled:bg-white/25 transition-transform`}
+                  className={`w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] rounded-full ${accent.shutterCore} group-hover:scale-[0.96] group-disabled:bg-zinc-200 transition-transform`}
                 />
               </button>
             ) : (
@@ -1480,9 +1504,9 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 type="button"
                 onClick={handleStopCapture}
                 aria-label="Hentikan Hitung Mundur"
-                className="w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full bg-black/50 border-[3px] border-rose-500 flex items-center justify-center active:scale-95 transition shrink-0"
+                className="w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full bg-rose-50 border-[3px] border-rose-500 flex items-center justify-center active:scale-95 transition shrink-0"
               >
-                <Square className="w-6 h-6 text-rose-400 fill-rose-400" />
+                <Square className="w-6 h-6 text-rose-500 fill-rose-500" />
               </button>
             )}
 
@@ -1491,7 +1515,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 type="button"
                 onClick={onOpenReview}
                 aria-label={`Preview Strip ${currentStripNumber}`}
-                className={`min-h-[46px] px-3.5 rounded-xl ${accent.buttonBg} ${accent.buttonText} text-xs font-bold flex items-center gap-1.5 shadow-lg active:scale-95 transition whitespace-nowrap`}
+                className={`min-h-[46px] px-3.5 rounded-xl ${accent.buttonBg} ${accent.buttonText} text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap`}
               >
                 <Eye className="w-4 h-4" />
                 <span className="hidden sm:inline">Preview</span>
@@ -1508,7 +1532,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             className={`min-h-[52px] min-w-[96px] sm:min-w-[122px] px-3 rounded-xl border flex items-center justify-center gap-2 transition whitespace-nowrap ${
               activePopover === 'gallery'
                 ? accent.activeGlass
-                : 'bg-white/10 hover:bg-white/20 border-white/15 text-white'
+                : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
             }`}
           >
             {latestCapturedSlot ? (
@@ -1516,14 +1540,14 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 src={latestCapturedSlot.dataUrl}
                 alt="Thumbnail Pose Terakhir"
                 referrerPolicy="no-referrer"
-                className="w-7 h-7 rounded-lg object-cover border border-white/30 shrink-0"
+                className="w-7 h-7 rounded-lg object-cover border border-zinc-200 shrink-0"
               />
             ) : (
-              <ImagePlus className="w-4 h-4 shrink-0" />
+              <ImagePlus className="w-4 h-4 shrink-0 text-zinc-700" />
             )}
             <div className="text-left">
               <span className="block text-xs font-bold leading-tight">Galeri</span>
-              <span className="block text-[10px] text-white/70 leading-tight">
+              <span className="block text-[10px] text-zinc-500 leading-tight">
                 Upload / Pose
               </span>
             </div>
