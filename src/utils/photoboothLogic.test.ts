@@ -19,7 +19,7 @@ import {
   getGuestImageCandidateUrls,
   isSafeImageUrl,
 } from './galleryCodec';
-import { extractFullResolutionImgBBUrl } from './imgbbClient';
+import { extractFullResolutionImgBBUrl, uploadStripToImgBB } from './imgbbClient';
 import { dataUrlToBlob, detectImageMimeFromBytes } from './canvasRenderer';
 import {
   classifyVideoInputDevice,
@@ -32,10 +32,16 @@ import type { BackupSessionRecord } from '../types/photobooth';
 import JSZip from 'jszip';
 import {
   getDefaultOperatorSettings,
+  isRemoteShutterAllowed,
   resolveCaptureTargets,
   verifyOperatorPin,
 } from './settingsStorage';
-import { playCountdownBeep, playShutterSound, unlockAudio } from './soundEffects';
+import {
+  disposeAudioContext,
+  playCountdownBeep,
+  playShutterSound,
+  unlockAudio,
+} from './soundEffects';
 
 test('300 DPI layout specifications match exact physical print dimensions', () => {
   // Strip 2x6 in @ 300 DPI = 600 x 1800 px
@@ -640,7 +646,83 @@ test('soundEffects functions execute safely in headless environment without cras
     playShutterSound(false);
     playCountdownBeep(false, false);
     playCountdownBeep(true, false);
+    disposeAudioContext();
   });
+});
+
+test('isRemoteShutterAllowed blocks Bluetooth/keyboard triggers when PIN or settings modals are open', () => {
+  const base = {
+    isModalBlocked: false,
+    isPopoverOpen: false,
+    isCameraReady: true,
+    isCapturing: false,
+    activeTagName: 'BODY',
+    isContentEditable: false,
+  };
+
+  assert.equal(isRemoteShutterAllowed({ ...base, key: ' ' }), true);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'Enter' }), true);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'AudioVolumeUp' }), true);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'VolumeDown' }), true);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'Escape' }), false);
+
+  // Blocked when PIN modal, Operator Settings modal, Review modal, or Attract screen is active
+  assert.equal(isRemoteShutterAllowed({ ...base, key: ' ', isModalBlocked: true }), false);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'Enter', isModalBlocked: true }), false);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'AudioVolumeUp', isModalBlocked: true }), false);
+
+  // Blocked when HUD popover, active capture, offline camera, or input/button focus is active
+  assert.equal(isRemoteShutterAllowed({ ...base, key: ' ', isPopoverOpen: true }), false);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: ' ', isCapturing: true }), false);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: ' ', isCameraReady: false }), false);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: 'Enter', activeTagName: 'INPUT' }), false);
+  assert.equal(isRemoteShutterAllowed({ ...base, key: ' ', activeTagName: 'BUTTON' }), false);
+});
+
+test('uploadStripToImgBB fails gracefully on slow timeout and network disconnect without hanging', async () => {
+  const originalFetch = globalThis.fetch;
+  const dummyStrip = {
+    id: 'st-timeout',
+    stripIndex: 1,
+    layoutId: 'strip-3' as const,
+    frameId: 'solid-white' as const,
+    filterId: 'normal' as const,
+    caption: 'Test',
+    includeDate: false,
+    dateText: '',
+    width: 600,
+    height: 1800,
+    dataUrl:
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    createdAt: Date.now(),
+  };
+
+  try {
+    // 1. Simulated hanging connection aborts cleanly at timeoutMs
+    globalThis.fetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      })) as typeof fetch;
+
+    await assert.rejects(
+      uploadStripToImgBB(dummyStrip, 'fake-key', 3600, { timeoutMs: 25 }),
+      /batas waktu/i,
+    );
+
+    // 2. Simulated sudden offline/network failure returns friendly Indonesian backup message
+    globalThis.fetch = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+
+    await assert.rejects(
+      uploadStripToImgBB(dummyStrip, 'fake-key', 3600, { timeoutMs: 500 }),
+      /backup ZIP/i,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 

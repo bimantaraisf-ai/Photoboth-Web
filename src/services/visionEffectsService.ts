@@ -19,9 +19,10 @@ export class VisionEffectsService {
   private segmenter: ImageSegmenter | null = null;
   private faceLandmarker: FaceLandmarker | null = null;
 
-  private isInitializingVision = false;
-  private isInitializingSegmenter = false;
-  private isInitializingLandmarker = false;
+  private filesetPromise: Promise<Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>> | null = null;
+  private segmenterPromise: Promise<ImageSegmenter> | null = null;
+  private faceLandmarkerPromise: Promise<FaceLandmarker> | null = null;
+  private disposeGeneration = 0;
 
   private lastSegmenterTimestamp = -1;
   private lastLandmarkerTimestamp = -1;
@@ -37,115 +38,138 @@ export class VisionEffectsService {
 
   private async getVisionFileset() {
     if (this.visionFileset) return this.visionFileset;
-    if (this.isInitializingVision) {
-      while (this.isInitializingVision) {
-        await new Promise((res) => setTimeout(res, 50));
-      }
-      if (this.visionFileset) return this.visionFileset;
-    }
+    if (this.filesetPromise) return this.filesetPromise;
 
-    this.isInitializingVision = true;
-    try {
+    this.filesetPromise = (async () => {
       try {
-        this.visionFileset = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
-      } catch (localErr) {
-        console.warn('Gagal memuat local MediaPipe WASM, beralih ke CDN:', localErr);
-        this.visionFileset = await FilesetResolver.forVisionTasks(FALLBACK_WASM_CDN);
+        try {
+          this.visionFileset = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
+        } catch (localErr) {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            throw localErr;
+          }
+          console.warn('Gagal memuat local MediaPipe WASM, beralih ke CDN:', localErr);
+          this.visionFileset = await FilesetResolver.forVisionTasks(FALLBACK_WASM_CDN);
+        }
+        return this.visionFileset;
+      } finally {
+        this.filesetPromise = null;
       }
-      return this.visionFileset;
-    } finally {
-      this.isInitializingVision = false;
-    }
+    })();
+
+    return this.filesetPromise;
   }
 
   public async ensureSegmenter(): Promise<ImageSegmenter> {
     if (this.segmenter) return this.segmenter;
-    if (this.isInitializingSegmenter) {
-      while (this.isInitializingSegmenter) {
-        await new Promise((res) => setTimeout(res, 50));
-      }
-      if (this.segmenter) return this.segmenter;
-    }
+    if (this.segmenterPromise) return this.segmenterPromise;
 
-    this.isInitializingSegmenter = true;
-    try {
-      const fileset = await this.getVisionFileset();
-      // Prioritize CPU delegate for stable, texture-readback-bug-free segmentation on Windows/Android
+    const startGen = this.disposeGeneration;
+    this.segmenterPromise = (async () => {
       try {
-        this.segmenter = await ImageSegmenter.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: SEGMENTER_MODEL_URL,
-            delegate: 'CPU',
-          },
-          runningMode: 'VIDEO',
-          outputCategoryMask: false,
-          outputConfidenceMasks: true,
-        });
-        return this.segmenter;
-      } catch (cpuErr) {
-        console.warn('CPU delegate failed for selfie_segmenter; falling back to GPU:', cpuErr);
-        this.segmenter = await ImageSegmenter.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: SEGMENTER_MODEL_URL,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          outputCategoryMask: false,
-          outputConfidenceMasks: true,
-        });
-        return this.segmenter;
+        const fileset = await this.getVisionFileset();
+        let instance: ImageSegmenter;
+        // Prioritize CPU delegate for stable, texture-readback-bug-free segmentation on Windows/Android
+        try {
+          instance = await ImageSegmenter.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: SEGMENTER_MODEL_URL,
+              delegate: 'CPU',
+            },
+            runningMode: 'VIDEO',
+            outputCategoryMask: false,
+            outputConfidenceMasks: true,
+          });
+        } catch (cpuErr) {
+          console.warn('CPU delegate failed for selfie_segmenter; falling back to GPU:', cpuErr);
+          instance = await ImageSegmenter.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: SEGMENTER_MODEL_URL,
+              delegate: 'GPU',
+            },
+            runningMode: 'VIDEO',
+            outputCategoryMask: false,
+            outputConfidenceMasks: true,
+          });
+        }
+
+        // Guard against dispose() called while async createFromOptions was in-flight
+        if (startGen !== this.disposeGeneration) {
+          try {
+            instance.close();
+          } catch {
+            // Ignore close error
+          }
+          throw new Error('Segmenter disposed during initialization');
+        }
+
+        this.segmenter = instance;
+        return instance;
+      } finally {
+        this.segmenterPromise = null;
       }
-    } finally {
-      this.isInitializingSegmenter = false;
-    }
+    })();
+
+    return this.segmenterPromise;
   }
 
   public async ensureFaceLandmarker(): Promise<FaceLandmarker> {
     if (this.faceLandmarker) return this.faceLandmarker;
-    if (this.isInitializingLandmarker) {
-      while (this.isInitializingLandmarker) {
-        await new Promise((res) => setTimeout(res, 50));
-      }
-      if (this.faceLandmarker) return this.faceLandmarker;
-    }
+    if (this.faceLandmarkerPromise) return this.faceLandmarkerPromise;
 
-    this.isInitializingLandmarker = true;
-    try {
-      const fileset = await this.getVisionFileset();
+    const startGen = this.disposeGeneration;
+    this.faceLandmarkerPromise = (async () => {
       try {
-        this.faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          numFaces: 4,
-          minFaceDetectionConfidence: 0.5,
-          minFacePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-          outputFaceBlendshapes: false,
-          outputFacialTransformationMatrixes: false,
-        });
-      } catch (gpuErr) {
-        console.warn('FaceLandmarker GPU delegate failed; falling back to CPU delegate:', gpuErr);
-        this.faceLandmarker = await FaceLandmarker.createFromOptions(fileset, {
-          baseOptions: {
-            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-            delegate: 'CPU',
-          },
-          runningMode: 'VIDEO',
-          numFaces: 4,
-          minFaceDetectionConfidence: 0.5,
-          minFacePresenceConfidence: 0.5,
-          minTrackingConfidence: 0.5,
-          outputFaceBlendshapes: false,
-          outputFacialTransformationMatrixes: false,
-        });
+        const fileset = await this.getVisionFileset();
+        let instance: FaceLandmarker;
+        try {
+          instance = await FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+              delegate: 'GPU',
+            },
+            runningMode: 'VIDEO',
+            numFaces: 4,
+            minFaceDetectionConfidence: 0.5,
+            minFacePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5,
+            outputFaceBlendshapes: false,
+            outputFacialTransformationMatrixes: false,
+          });
+        } catch (gpuErr) {
+          console.warn('FaceLandmarker GPU delegate failed; falling back to CPU delegate:', gpuErr);
+          instance = await FaceLandmarker.createFromOptions(fileset, {
+            baseOptions: {
+              modelAssetPath: FACE_LANDMARKER_MODEL_URL,
+              delegate: 'CPU',
+            },
+            runningMode: 'VIDEO',
+            numFaces: 4,
+            minFaceDetectionConfidence: 0.5,
+            minFacePresenceConfidence: 0.5,
+            minTrackingConfidence: 0.5,
+            outputFaceBlendshapes: false,
+            outputFacialTransformationMatrixes: false,
+          });
+        }
+
+        if (startGen !== this.disposeGeneration) {
+          try {
+            instance.close();
+          } catch {
+            // Ignore close error
+          }
+          throw new Error('FaceLandmarker disposed during initialization');
+        }
+
+        this.faceLandmarker = instance;
+        return instance;
+      } finally {
+        this.faceLandmarkerPromise = null;
       }
-      return this.faceLandmarker;
-    } finally {
-      this.isInitializingLandmarker = false;
-    }
+    })();
+
+    return this.faceLandmarkerPromise;
   }
 
   /**
@@ -292,65 +316,6 @@ export class VisionEffectsService {
   }
 
   /**
-   * Runs segmentation on a video or offscreen canvas frame.
-   * Copies person confidence values into targetAlphaBuffer.
-   */
-  public segmentVideoFrame(
-    source: CanvasImageSource,
-    timestampMs: number,
-    targetAlphaBuffer: Uint8ClampedArray,
-    expectedWidth: number,
-    expectedHeight: number,
-  ): boolean {
-    if (!this.segmenter) return false;
-
-    const safeTimestamp =
-      timestampMs > this.lastSegmenterTimestamp
-        ? timestampMs
-        : this.lastSegmenterTimestamp + 1;
-    this.lastSegmenterTimestamp = safeTimestamp;
-
-    try {
-      const result = this.segmenter.segmentForVideo(source as any, safeTimestamp);
-      try {
-        const masks = result.confidenceMasks;
-        if (!masks || masks.length === 0) return false;
-
-        const personMask = masks.length >= 2 ? masks[1] : masks[0];
-        if (personMask.hasFloat32Array()) {
-          const floats = personMask.getAsFloat32Array();
-          const len = Math.min(floats.length, expectedWidth * expectedHeight);
-          for (let i = 0; i < len; i++) {
-            targetAlphaBuffer[i * 4 + 3] = Math.round(floats[i] * 255);
-          }
-          return true;
-        }
-        return false;
-      } finally {
-        if (result.confidenceMasks) {
-          for (const m of result.confidenceMasks) {
-            try {
-              m.close();
-            } catch {
-              // Ignore mask close error
-            }
-          }
-        }
-        if (typeof (result as any).close === 'function') {
-          try {
-            (result as any).close();
-          } catch {
-            // Ignore result close error
-          }
-        }
-      }
-    } catch (err) {
-      console.error('segmentVideoFrame error:', err);
-      return false;
-    }
-  }
-
-  /**
    * Runs face landmarks detection on a video or offscreen canvas frame.
    */
   public detectFaceLandmarks(
@@ -367,7 +332,25 @@ export class VisionEffectsService {
 
     try {
       const result = this.faceLandmarker.detectForVideo(source as any, safeTimestamp);
-      return result.faceLandmarks ?? [];
+      try {
+        const faces = result.faceLandmarks ?? [];
+        return faces.map((face) =>
+          face.map((lm) => ({
+            x: lm.x,
+            y: lm.y,
+            z: lm.z,
+            visibility: lm.visibility,
+          })),
+        );
+      } finally {
+        if (typeof (result as any).close === 'function') {
+          try {
+            (result as any).close();
+          } catch {
+            // Ignore close error
+          }
+        }
+      }
     } catch (err) {
       console.error('detectFaceLandmarks error:', err);
       return [];
@@ -378,6 +361,7 @@ export class VisionEffectsService {
    * Releases MediaPipe resources (called on component unmount or camera switch).
    */
   public dispose(): void {
+    this.disposeGeneration++;
     if (this.segmenter) {
       try {
         this.segmenter.close();

@@ -200,13 +200,18 @@ export function compressBrandImageToDataUrl(
           resolve(rawUrl);
           return;
         }
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, w, h);
 
-        // Preserve PNG transparency for transparent logos, JPEG for photos
-        const isPng = file.type === 'image/png';
-        resolve(isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86));
+          // Preserve PNG transparency for transparent logos, JPEG for photos
+          const isPng = file.type === 'image/png';
+          resolve(isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86));
+        } finally {
+          canvas.width = 0;
+          canvas.height = 0;
+        }
       };
       img.src = rawUrl;
     };
@@ -243,4 +248,57 @@ export function resolveCaptureTargets(
       ? pending
       : Array.from({ length: totalSlots }, (_, i) => i);
   return captureMode === 'manual' ? targets.slice(0, 1) : targets;
+}
+
+const REMOTE_SHUTTER_KEYS = new Set([
+  ' ',
+  'Spacebar',
+  'Enter',
+  'AudioVolumeUp',
+  'AudioVolumeDown',
+  'VolumeUp',
+  'VolumeDown',
+  'Camera',
+]);
+
+export interface RemoteShutterCheckParams {
+  key: string;
+  isModalBlocked: boolean;
+  isPopoverOpen: boolean;
+  isCameraReady: boolean;
+  isCapturing: boolean;
+  activeTagName?: string;
+  isContentEditable?: boolean;
+}
+
+/**
+ * Pure kiosk security & usability guard for Bluetooth/Keyboard Remote Shutter triggers.
+ * Strictly blocks Space/Enter/Volume shutter events whenever PIN modal, Operator Settings,
+ * Review modal, Attract screen, or any popover/input control is active.
+ */
+export function isRemoteShutterAllowed({
+  key,
+  isModalBlocked,
+  isPopoverOpen,
+  isCameraReady,
+  isCapturing,
+  activeTagName,
+  isContentEditable,
+}: RemoteShutterCheckParams): boolean {
+  if (!REMOTE_SHUTTER_KEYS.has(key)) return false;
+  if (isModalBlocked || isPopoverOpen || !isCameraReady || isCapturing) return false;
+  if (isContentEditable) return false;
+
+  const upperTag = (activeTagName || '').toUpperCase();
+  if (
+    upperTag === 'INPUT' ||
+    upperTag === 'TEXTAREA' ||
+    upperTag === 'SELECT' ||
+    upperTag === 'BUTTON' ||
+    upperTag === 'A'
+  ) {
+    return false;
+  }
+
+  return true;
 }

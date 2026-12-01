@@ -525,121 +525,126 @@ export async function renderStripToDataUrl(params: RenderStripParams): Promise<s
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // 1. Procedural Frame Background
-  drawProceduralFrameBackground(ctx, frameId, width, height);
+  try {
+    // 1. Procedural Frame Background
+    drawProceduralFrameBackground(ctx, frameId, width, height);
 
-  // 2. Photo Slots (with object-fit: cover, mirror, filter, and software exposure)
-  const frameSpec = FRAME_SPECS[frameId];
-  const isDarkFrame = frameId === 'solid-black' || frameId === 'abstract-aura';
+    // 2. Photo Slots (with object-fit: cover, mirror, filter, and software exposure)
+    const frameSpec = FRAME_SPECS[frameId];
+    const isDarkFrame = frameId === 'solid-black' || frameId === 'abstract-aura';
 
-  for (let i = 0; i < spec.slots.length; i++) {
-    const slot = spec.slots[i];
-    const sx = slot.x * scale;
-    const sy = slot.y * scale;
-    const sw = slot.w * scale;
-    const sh = slot.h * scale;
-    const sr = slot.radius * scale;
-    const photo = photos[i];
+    for (let i = 0; i < spec.slots.length; i++) {
+      const slot = spec.slots[i];
+      const sx = slot.x * scale;
+      const sy = slot.y * scale;
+      const sw = slot.w * scale;
+      const sh = slot.h * scale;
+      const sr = slot.radius * scale;
+      const photo = photos[i];
 
-    ctx.save();
-    drawRoundedRectPath(ctx, sx, sy, sw, sh, sr);
-    ctx.clip();
+      ctx.save();
+      drawRoundedRectPath(ctx, sx, sy, sw, sh, sr);
+      ctx.clip();
 
-    if (photo?.dataUrl) {
-      try {
-        const img = await loadHtmlImage(photo.dataUrl);
-        const crop = computeCoverCrop(
-          img.naturalWidth || img.width,
-          img.naturalHeight || img.height,
-          sw,
-          sh,
-        );
+      if (photo?.dataUrl) {
+        try {
+          const img = await loadHtmlImage(photo.dataUrl);
+          const crop = computeCoverCrop(
+            img.naturalWidth || img.width,
+            img.naturalHeight || img.height,
+            sw,
+            sh,
+          );
 
-        // Apply active filter combined with any software exposure EV compensation
-        const photoFilterCss = buildCombinedFilterCss(filterId, photo.exposureEv ?? 0);
-        ctx.filter = photoFilterCss;
+          // Apply active filter combined with any software exposure EV compensation
+          const photoFilterCss = buildCombinedFilterCss(filterId, photo.exposureEv ?? 0);
+          ctx.filter = photoFilterCss;
 
-        if (photo.mirrored) {
-          ctx.translate(sx + sw, sy);
-          ctx.scale(-1, 1);
-          ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, sw, sh);
-        } else {
-          ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, sx, sy, sw, sh);
+          if (photo.mirrored) {
+            ctx.translate(sx + sw, sy);
+            ctx.scale(-1, 1);
+            ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, sw, sh);
+          } else {
+            ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, sx, sy, sw, sh);
+          }
+          ctx.filter = 'none';
+        } catch {
+          ctx.fillStyle = isDarkFrame ? '#27272A' : '#E4E4E7';
+          ctx.fillRect(sx, sy, sw, sh);
         }
-        ctx.filter = 'none';
-      } catch {
-        ctx.fillStyle = isDarkFrame ? '#27272A' : '#E4E4E7';
+      } else {
+        // Empty slot placeholder (for live preview before all shots are captured)
+        ctx.fillStyle = isDarkFrame ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.07)';
         ctx.fillRect(sx, sy, sw, sh);
+        ctx.fillStyle = isDarkFrame ? 'rgba(255,255,255,0.38)' : 'rgba(24,24,27,0.38)';
+        ctx.font = `600 ${Math.round(32 * scale)}px "Plus Jakarta Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`Pose ${i + 1}`, sx + sw / 2, sy + sh / 2);
       }
-    } else {
-      // Empty slot placeholder (for live preview before all shots are captured)
-      ctx.fillStyle = isDarkFrame ? 'rgba(255,255,255,0.08)' : 'rgba(24,24,27,0.07)';
-      ctx.fillRect(sx, sy, sw, sh);
-      ctx.fillStyle = isDarkFrame ? 'rgba(255,255,255,0.38)' : 'rgba(24,24,27,0.38)';
-      ctx.font = `600 ${Math.round(32 * scale)}px "Plus Jakarta Sans", sans-serif`;
+
+      ctx.restore();
+
+      // Subtle crisp inner photo frame line
+      ctx.save();
+      drawRoundedRectPath(ctx, sx, sy, sw, sh, sr);
+      ctx.strokeStyle = isDarkFrame ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+      ctx.lineWidth = Math.max(1, 1.5 * scale);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Optional Custom Transparent PNG Overlay (sits crisply above photos)
+    if (frameId === 'custom-png' && customOverlayDataUrl) {
+      try {
+        const overlayImg = await loadHtmlImage(customOverlayDataUrl);
+        ctx.drawImage(overlayImg, 0, 0, width, height);
+      } catch {
+        // Keep base frame if custom overlay fails
+      }
+    }
+
+    // 4. Footer Caption & Optional Date with Auto-Contrast Color
+    const trimmedCaption = caption.trim();
+    const showDate = includeDate && dateText.trim().length > 0;
+
+    if (trimmedCaption || showDate) {
+      const contrast = getContrastTextColor(frameSpec.baseColor);
+      const footerCenterY = (spec.footerY + spec.footerHeight * 0.48) * scale;
+      const isWide = spec.width >= 900;
+      const captionFontSize = Math.round((isWide ? 42 : 31) * scale);
+      const dateFontSize = Math.round((isWide ? 24 : 19) * scale);
+
+      ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`Pose ${i + 1}`, sx + sw / 2, sy + sh / 2);
+
+      if (trimmedCaption && showDate) {
+        ctx.fillStyle = contrast.primary;
+        ctx.font = `600 ${captionFontSize}px "Fraunces", Georgia, serif`;
+        ctx.fillText(trimmedCaption, width / 2, footerCenterY - 18 * scale, width - 84 * scale);
+
+        ctx.fillStyle = contrast.secondary;
+        ctx.font = `500 ${dateFontSize}px "JetBrains Mono", monospace`;
+        ctx.fillText(dateText, width / 2, footerCenterY + 28 * scale, width - 84 * scale);
+      } else if (trimmedCaption) {
+        ctx.fillStyle = contrast.primary;
+        ctx.font = `600 ${captionFontSize}px "Fraunces", Georgia, serif`;
+        ctx.fillText(trimmedCaption, width / 2, footerCenterY, width - 84 * scale);
+      } else if (showDate) {
+        ctx.fillStyle = contrast.secondary;
+        ctx.font = `500 ${Math.round(dateFontSize * 1.15)}px "JetBrains Mono", monospace`;
+        ctx.fillText(dateText, width / 2, footerCenterY, width - 84 * scale);
+      }
+
+      ctx.restore();
     }
 
-    ctx.restore();
-
-    // Subtle crisp inner photo frame line
-    ctx.save();
-    drawRoundedRectPath(ctx, sx, sy, sw, sh, sr);
-    ctx.strokeStyle = isDarkFrame ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
-    ctx.lineWidth = Math.max(1, 1.5 * scale);
-    ctx.stroke();
-    ctx.restore();
+    return canvas.toDataURL('image/png');
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  // 3. Optional Custom Transparent PNG Overlay (sits crisply above photos)
-  if (frameId === 'custom-png' && customOverlayDataUrl) {
-    try {
-      const overlayImg = await loadHtmlImage(customOverlayDataUrl);
-      ctx.drawImage(overlayImg, 0, 0, width, height);
-    } catch {
-      // Keep base frame if custom overlay fails
-    }
-  }
-
-  // 4. Footer Caption & Optional Date with Auto-Contrast Color
-  const trimmedCaption = caption.trim();
-  const showDate = includeDate && dateText.trim().length > 0;
-
-  if (trimmedCaption || showDate) {
-    const contrast = getContrastTextColor(frameSpec.baseColor);
-    const footerCenterY = (spec.footerY + spec.footerHeight * 0.48) * scale;
-    const isWide = spec.width >= 900;
-    const captionFontSize = Math.round((isWide ? 42 : 31) * scale);
-    const dateFontSize = Math.round((isWide ? 24 : 19) * scale);
-
-    ctx.save();
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    if (trimmedCaption && showDate) {
-      ctx.fillStyle = contrast.primary;
-      ctx.font = `600 ${captionFontSize}px "Fraunces", Georgia, serif`;
-      ctx.fillText(trimmedCaption, width / 2, footerCenterY - 18 * scale, width - 84 * scale);
-
-      ctx.fillStyle = contrast.secondary;
-      ctx.font = `500 ${dateFontSize}px "JetBrains Mono", monospace`;
-      ctx.fillText(dateText, width / 2, footerCenterY + 28 * scale, width - 84 * scale);
-    } else if (trimmedCaption) {
-      ctx.fillStyle = contrast.primary;
-      ctx.font = `600 ${captionFontSize}px "Fraunces", Georgia, serif`;
-      ctx.fillText(trimmedCaption, width / 2, footerCenterY, width - 84 * scale);
-    } else if (showDate) {
-      ctx.fillStyle = contrast.secondary;
-      ctx.font = `500 ${Math.round(dateFontSize * 1.15)}px "JetBrains Mono", monospace`;
-      ctx.fillText(dateText, width / 2, footerCenterY, width - 84 * scale);
-    }
-
-    ctx.restore();
-  }
-
-  return canvas.toDataURL('image/png');
 }
 
 /**
@@ -686,18 +691,59 @@ export async function renderPrint4RSheetToDataUrl(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  if (planItem.arrangement === '4r-full') {
-    const img = await loadHtmlImage(planItem.slots[0].dataUrl);
-    ctx.drawImage(img, 0, 0, W, H);
-    return canvas.toDataURL('image/png');
-  }
+  try {
+    if (planItem.arrangement === '4r-full') {
+      const img = await loadHtmlImage(planItem.slots[0].dataUrl);
+      ctx.drawImage(img, 0, 0, W, H);
+      return canvas.toDataURL('image/png');
+    }
 
-  if (planItem.arrangement === 'strip-2up') {
-    const leftImg = await loadHtmlImage(planItem.slots[0].dataUrl);
-    const rightImg = await loadHtmlImage(planItem.slots[1].dataUrl);
+    if (planItem.arrangement === 'strip-2up') {
+      const leftImg = await loadHtmlImage(planItem.slots[0].dataUrl);
+      const rightImg = await loadHtmlImage(planItem.slots[1].dataUrl);
 
-    ctx.drawImage(leftImg, 0, 0, 600, 1800);
-    ctx.drawImage(rightImg, 600, 0, 600, 1800);
+      ctx.drawImage(leftImg, 0, 0, 600, 1800);
+      ctx.drawImage(rightImg, 600, 0, 600, 1800);
+
+      if (showCutLines) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(113, 113, 122, 0.55)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([12, 10]);
+        ctx.beginPath();
+        ctx.moveTo(600, 0);
+        ctx.lineTo(600, 1800);
+        ctx.stroke();
+
+        // Solid top & bottom scissor guides
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(24, 24, 27, 0.65)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(600, 0);
+        ctx.lineTo(600, 28);
+        ctx.moveTo(600, 1772);
+        ctx.lineTo(600, 1800);
+        ctx.stroke();
+        ctx.restore();
+      }
+      return canvas.toDataURL('image/png');
+    }
+
+    // pocket-2up: Each pocket strip is 900x1200 -> rotate 90 deg to 1200x900, stacked vertically!
+    const topImg = await loadHtmlImage(planItem.slots[0].dataUrl);
+    const bottomImg = await loadHtmlImage(planItem.slots[1].dataUrl);
+
+    const drawRotatedPocket = (img: HTMLImageElement, offsetY: number) => {
+      ctx.save();
+      ctx.translate(W / 2, offsetY + 450);
+      ctx.rotate(Math.PI / 2);
+      ctx.drawImage(img, -450, -600, 900, 1200);
+      ctx.restore();
+    };
+
+    drawRotatedPocket(topImg, 0);
+    drawRotatedPocket(bottomImg, 900);
 
     if (showCutLines) {
       ctx.save();
@@ -705,53 +751,17 @@ export async function renderPrint4RSheetToDataUrl(
       ctx.lineWidth = 2;
       ctx.setLineDash([12, 10]);
       ctx.beginPath();
-      ctx.moveTo(600, 0);
-      ctx.lineTo(600, 1800);
-      ctx.stroke();
-
-      // Solid top & bottom scissor guides
-      ctx.setLineDash([]);
-      ctx.strokeStyle = 'rgba(24, 24, 27, 0.65)';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(600, 0);
-      ctx.lineTo(600, 28);
-      ctx.moveTo(600, 1772);
-      ctx.lineTo(600, 1800);
+      ctx.moveTo(0, 900);
+      ctx.lineTo(1200, 900);
       ctx.stroke();
       ctx.restore();
     }
+
     return canvas.toDataURL('image/png');
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
-
-  // pocket-2up: Each pocket strip is 900x1200 -> rotate 90 deg to 1200x900, stacked vertically!
-  const topImg = await loadHtmlImage(planItem.slots[0].dataUrl);
-  const bottomImg = await loadHtmlImage(planItem.slots[1].dataUrl);
-
-  const drawRotatedPocket = (img: HTMLImageElement, offsetY: number) => {
-    ctx.save();
-    ctx.translate(W / 2, offsetY + 450);
-    ctx.rotate(Math.PI / 2);
-    ctx.drawImage(img, -450, -600, 900, 1200);
-    ctx.restore();
-  };
-
-  drawRotatedPocket(topImg, 0);
-  drawRotatedPocket(bottomImg, 900);
-
-  if (showCutLines) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(113, 113, 122, 0.55)';
-    ctx.lineWidth = 2;
-    ctx.setLineDash([12, 10]);
-    ctx.beginPath();
-    ctx.moveTo(0, 900);
-    ctx.lineTo(1200, 900);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  return canvas.toDataURL('image/png');
 }
 
 /**

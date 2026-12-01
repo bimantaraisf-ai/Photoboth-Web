@@ -53,8 +53,13 @@ import {
   shouldAutoDisableMirror,
 } from '../utils/cameraDevices';
 import { THEME_ACCENT_SPECS } from '../utils/themeAccents';
-import { resolveCaptureTargets } from '../utils/settingsStorage';
 import {
+  compressBrandImageToDataUrl,
+  isRemoteShutterAllowed,
+  resolveCaptureTargets,
+} from '../utils/settingsStorage';
+import {
+  disposeAudioContext,
   playCountdownBeep,
   playShutterSound,
   unlockAudio,
@@ -79,6 +84,7 @@ interface CameraStageProps {
   isMidSession: boolean;
   retakeTargetIndex: number | null;
   cameraDevices: CameraDeviceInfo[];
+  isRemoteShutterBlocked?: boolean;
   onRefreshCameraDevices: () => void;
   onSelectPreferredCamera: (deviceId: string) => void;
   onOpenOperatorSettings: () => void;
@@ -130,6 +136,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   isMidSession,
   retakeTargetIndex,
   cameraDevices,
+  isRemoteShutterBlocked = false,
   onRefreshCameraDevices,
   onSelectPreferredCamera,
   onOpenOperatorSettings,
@@ -154,7 +161,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const uploadTargetSlotRef = useRef<number | undefined>(undefined);
-  const cancelRunRef = useRef<boolean>(false);
+  const captureRunIdRef = useRef<number>(0);
   const flashTimerRef = useRef<number | null>(null);
   const focusHideTimerRef = useRef<number | null>(null);
 
@@ -197,7 +204,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   const scratchInferenceCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchMaskCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scratchPersonCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const maskImageDataRef = useRef<ImageData | null>(null);
+  const hasRenderedCompositeRef = useRef<boolean>(false);
   const hasValidMaskRef = useRef<boolean>(false);
   const lastDetectedLandmarksRef = useRef<NormalizedLandmark[][]>([]);
   const animFrameIdRef = useRef<number | null>(null);
@@ -481,10 +488,10 @@ export const CameraStage: React.FC<CameraStageProps> = ({
     onRefreshCameraDevices,
   ]);
 
-  // Clean up timers on unmount
+  // Clean up timers, offscreen canvas backing stores, audio & AI resources on unmount
   useEffect(() => {
     return () => {
-      cancelRunRef.current = true;
+      captureRunIdRef.current++;
       if (flashTimerRef.current !== null) {
         window.clearTimeout(flashTimerRef.current);
       }
@@ -495,38 +502,63 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         cancelAnimationFrame(animFrameIdRef.current);
         animFrameIdRef.current = null;
       }
+      for (const ref of [
+        compositeCanvasRef,
+        scratchInferenceCanvasRef,
+        scratchMaskCanvasRef,
+        scratchPersonCanvasRef,
+      ]) {
+        if (ref.current) {
+          ref.current.width = 0;
+          ref.current.height = 0;
+        }
+      }
+      customBgImageRef.current = null;
+      lastDetectedLandmarksRef.current = [];
+      hasRenderedCompositeRef.current = false;
+      disposeAudioContext();
       VisionEffectsService.getInstance().dispose();
     };
   }, []);
 
   // Pre-load custom background image into Image element for instant canvas rendering
   useEffect(() => {
+    let active = true;
     if (customBackgroundDataUrl) {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
-        customBgImageRef.current = img;
+        if (active) customBgImageRef.current = img;
       };
       img.src = customBackgroundDataUrl;
     } else {
       customBgImageRef.current = null;
     }
+    return () => {
+      active = false;
+    };
   }, [customBackgroundDataUrl]);
 
-  const handleUploadCustomBackground = useCallback((file: File) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target?.result;
-      if (typeof result === 'string') {
-        setCustomBackgroundDataUrl(result);
-        try {
-          localStorage.setItem('snapbooth_custom_bg', result);
-        } catch {
-          // Ignore storage quota
-        }
+  const handleUploadCustomBackground = useCallback(async (file: File) => {
+    try {
+      // Compress large camera-roll images to max 1280px so 60 FPS live compositing stays fast and low-RAM
+      const compressed = await compressBrandImageToDataUrl(file, 1280);
+      setCustomBackgroundDataUrl(compressed);
+      try {
+        localStorage.setItem('snapbooth_custom_bg', compressed);
+      } catch {
+        // Ignore storage quota
       }
-    };
-    reader.readAsDataURL(file);
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const result = e.target?.result;
+        if (typeof result === 'string') {
+          setCustomBackgroundDataUrl(result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   }, []);
 
   const handleClearCustomBackground = useCallback(() => {
@@ -594,6 +626,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   // RequestAnimationFrame Live AI Composite Loop (zero-overhead bypass when both effects are off)
   useEffect(() => {
     if (!effectsActive || !cameraReady) {
+      hasRenderedCompositeRef.current = false;
       if (animFrameIdRef.current !== null) {
         cancelAnimationFrame(animFrameIdRef.current);
         animFrameIdRef.current = null;
@@ -648,7 +681,6 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           inferenceCanvas.height = infH;
           maskCanvas.width = infW;
           maskCanvas.height = infH;
-          maskImageDataRef.current = new ImageData(infW, infH);
           hasValidMaskRef.current = false;
         }
 
@@ -692,6 +724,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             maskCanvas,
             hasValidMask: hasValidMaskRef.current,
           });
+          hasRenderedCompositeRef.current = true;
         }
       }
 
@@ -702,6 +735,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
     return () => {
       isRunning = false;
+      hasRenderedCompositeRef.current = false;
       if (animFrameIdRef.current !== null) {
         cancelAnimationFrame(animFrameIdRef.current);
         animFrameIdRef.current = null;
@@ -821,17 +855,23 @@ export const CameraStage: React.FC<CameraStageProps> = ({
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return null;
 
-    const sourceElement: CanvasImageSource =
-      effectsActive && compositeCanvasRef.current ? compositeCanvasRef.current : video;
+    const useComposite =
+      effectsActive &&
+      hasRenderedCompositeRef.current &&
+      Boolean(compositeCanvasRef.current) &&
+      compositeCanvasRef.current!.width > 0 &&
+      compositeCanvasRef.current!.height > 0;
 
-    const sourceWidth =
-      effectsActive && compositeCanvasRef.current
-        ? compositeCanvasRef.current.width
-        : video.videoWidth;
-    const sourceHeight =
-      effectsActive && compositeCanvasRef.current
-        ? compositeCanvasRef.current.height
-        : video.videoHeight;
+    const sourceElement: CanvasImageSource = useComposite
+      ? compositeCanvasRef.current!
+      : video;
+
+    const sourceWidth = useComposite
+      ? compositeCanvasRef.current!.width
+      : video.videoWidth;
+    const sourceHeight = useComposite
+      ? compositeCanvasRef.current!.height
+      : video.videoHeight;
 
     const crop = computeCoverCrop(
       sourceWidth,
@@ -846,45 +886,50 @@ export const CameraStage: React.FC<CameraStageProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
 
-    ctx.drawImage(
-      sourceElement,
-      crop.sx,
-      crop.sy,
-      crop.sw,
-      crop.sh,
-      0,
-      0,
-      canvas.width,
-      canvas.height,
-    );
+    try {
+      ctx.drawImage(
+        sourceElement,
+        crop.sx,
+        crop.sy,
+        crop.sw,
+        crop.sh,
+        0,
+        0,
+        canvas.width,
+        canvas.height,
+      );
 
-    return {
-      id: `shot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      dataUrl: canvas.toDataURL('image/jpeg', 0.95),
-      mirrored,
-      filterId,
-      exposureEv: softwareExposureEv,
-      source: 'camera',
-      capturedAt: Date.now(),
-    };
+      return {
+        id: `shot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        dataUrl: canvas.toDataURL('image/jpeg', 0.95),
+        mirrored,
+        filterId,
+        exposureEv: softwareExposureEv,
+        source: 'camera',
+        capturedAt: Date.now(),
+      };
+    } finally {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
   }, [effectsActive, filterId, mirrored, softwareExposureEv, viewfinderDimensions.h, viewfinderDimensions.w]);
 
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const runSingleCountdownAndCapture = useCallback(
-    async (slotIndex: number, label: string): Promise<boolean> => {
+    async (slotIndex: number, label: string, runId: number): Promise<boolean> => {
       setActivePoseLabel(label);
 
       if (timerSeconds > 0) {
         for (let sec: number = timerSeconds; sec >= 1; sec--) {
-          if (cancelRunRef.current) return false;
+          if (captureRunIdRef.current !== runId) return false;
           setCountdownValue(sec);
           playCountdownBeep(sec === 1, settings.soundEffectsEnabled);
           await sleep(1000);
         }
       }
 
-      if (cancelRunRef.current) return false;
+      if (captureRunIdRef.current !== runId) return false;
       setCountdownValue(null);
 
       triggerScreenFlash();
@@ -901,11 +946,11 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
   const handleStartCapture = async () => {
     unlockAudio();
-    if (!cameraReady || isCapturingSequence) return;
+    if (!cameraReady || isCapturingSequence || isRemoteShutterBlocked) return;
 
     setActivePopover(null);
     setFocusOverlay(null);
-    cancelRunRef.current = false;
+    const runId = ++captureRunIdRef.current;
     setIsCapturingSequence(true);
 
     try {
@@ -917,15 +962,16 @@ export const CameraStage: React.FC<CameraStageProps> = ({
       );
 
       for (let idx = 0; idx < targets.length; idx++) {
-        if (cancelRunRef.current) break;
+        if (captureRunIdRef.current !== runId) break;
         const slotIndex = targets[idx];
         const ok = await runSingleCountdownAndCapture(
           slotIndex,
           retakeTargetIndex !== null
             ? `Retake Pose ${slotIndex + 1}`
             : `Pose ${slotIndex + 1} dari ${layout.slotCount}`,
+          runId,
         );
-        if (!ok || cancelRunRef.current) break;
+        if (!ok || captureRunIdRef.current !== runId) break;
 
         if (idx < targets.length - 1) {
           setActivePoseLabel('Siap pose berikutnya...');
@@ -933,18 +979,46 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         }
       }
     } finally {
-      setIsCapturingSequence(false);
-      setCountdownValue(null);
-      setActivePoseLabel(null);
+      if (captureRunIdRef.current === runId) {
+        setIsCapturingSequence(false);
+        setCountdownValue(null);
+        setActivePoseLabel(null);
+      }
     }
   };
 
   const handleStopCapture = () => {
-    cancelRunRef.current = true;
+    captureRunIdRef.current++;
     setIsCapturingSequence(false);
     setCountdownValue(null);
     setActivePoseLabel(null);
   };
+
+  // Bluetooth / Keyboard Remote Shutter listener (Space, Enter, VolumeUp/Down, Camera)
+  // Strictly blocked whenever PIN modal, Operator Settings, Review modal, Attract Screen, Popover, or Inputs are active.
+  const handleStartCaptureRef = useRef(handleStartCapture);
+  handleStartCaptureRef.current = handleStartCapture;
+
+  useEffect(() => {
+    const handleRemoteKeyDown = (e: KeyboardEvent) => {
+      const activeEl = document.activeElement as HTMLElement | null;
+      const allowed = isRemoteShutterAllowed({
+        key: e.key,
+        isModalBlocked: isRemoteShutterBlocked,
+        isPopoverOpen: activePopover !== null,
+        isCameraReady: cameraReady,
+        isCapturing: isCapturingSequence,
+        activeTagName: activeEl?.tagName,
+        isContentEditable: Boolean(activeEl?.isContentEditable),
+      });
+      if (!allowed) return;
+      e.preventDefault();
+      handleStartCaptureRef.current();
+    };
+
+    window.addEventListener('keydown', handleRemoteKeyDown);
+    return () => window.removeEventListener('keydown', handleRemoteKeyDown);
+  }, [activePopover, cameraReady, isCapturingSequence, isRemoteShutterBlocked]);
 
   const triggerUploadDialog = (slotIndex?: number) => {
     uploadTargetSlotRef.current = slotIndex;
@@ -1081,22 +1155,6 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           onAnimationEnd={() => setFlashVisible(false)}
           className="fixed inset-0 z-50 bg-white pointer-events-none animate-booth-flash"
         />
-      )}
-
-      {/* Retake target helper banner */}
-      {retakeTargetIndex !== null && !isCapturingSequence && (
-        <div className="absolute top-16 inset-x-4 z-30 flex justify-center pointer-events-none">
-          <div className="pointer-events-auto backdrop-blur-md bg-white/95 border border-rose-300 text-zinc-800 text-xs font-medium px-3.5 py-1.5 rounded-xl flex items-center gap-3 shadow-md">
-            <span>Mode Retake Pose {retakeTargetIndex + 1}</span>
-            <button
-              type="button"
-              onClick={onCancelRetake}
-              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] transition"
-            >
-              Batal
-            </button>
-          </div>
-        </div>
       )}
 
       {/* 1. TOP BAR ADAPTIF (Header dalam aliran flex) */}
@@ -1253,6 +1311,22 @@ export const CameraStage: React.FC<CameraStageProps> = ({
         ref={middleAreaRef}
         className="flex-1 min-h-0 w-full flex items-center justify-center px-3 py-1 relative overflow-hidden"
       >
+        {/* Retake target helper banner inside middle flex stage (never collides with Top Bar) */}
+        {retakeTargetIndex !== null && !isCapturingSequence && (
+          <div className="absolute top-1.5 inset-x-4 z-30 flex justify-center pointer-events-none">
+            <div className="pointer-events-auto backdrop-blur-md bg-white/95 border border-rose-300 text-zinc-800 text-xs font-medium px-3.5 py-1.5 rounded-xl flex items-center gap-3 shadow-md">
+              <span>Mode Retake Pose {retakeTargetIndex + 1}</span>
+              <button
+                type="button"
+                onClick={onCancelRetake}
+                className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px] transition"
+              >
+                Batal
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="flex flex-row items-center justify-center gap-3.5 max-w-full max-h-full">
           {/* Centered Viewfinder Column */}
           <div className="flex flex-col items-center justify-center">
@@ -1505,14 +1579,14 @@ export const CameraStage: React.FC<CameraStageProps> = ({
 
       {/* 4. BOTTOM SHUTTER DOCK */}
       <footer className="shrink-0 w-full px-3 pb-3 sm:px-6 sm:pb-4 z-20 flex justify-center">
-        <div className="w-full max-w-xl backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 shadow-md">
+        <div className="w-full max-w-xl backdrop-blur-md bg-white/92 border border-zinc-200/90 text-zinc-900 rounded-2xl px-2.5 sm:px-5 py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3 shadow-md">
           {/* Left: Session Strip Count Selector */}
           <button
             type="button"
             onClick={() => togglePopover('strips')}
             aria-label="Pilih Jumlah Strip Sesi"
             aria-expanded={activePopover === 'strips'}
-            className={`min-h-[52px] min-w-[96px] sm:min-w-[122px] px-3 rounded-xl border flex items-center justify-center gap-2 transition whitespace-nowrap ${
+            className={`min-h-[48px] sm:min-h-[52px] min-w-0 sm:min-w-[122px] px-2.5 sm:px-3 rounded-xl border flex items-center justify-center gap-1.5 sm:gap-2 transition whitespace-nowrap ${
               activePopover === 'strips'
                 ? accent.activeGlass
                 : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'
@@ -1530,7 +1604,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
           </button>
 
           {/* Center: Large Camera Shutter Button + Preview Shortcut when full */}
-          <div className="flex items-center justify-center gap-2.5">
+          <div className="flex items-center justify-center gap-2 shrink-0">
             {!isCapturingSequence ? (
               <button
                 type="button"
@@ -1542,10 +1616,10 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                     : `Mulai Multi-Capture ${layout.slotCount} Pose`
                 }
                 data-testid="shutter-button"
-                className={`group relative w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full border-[3px] ${accent.shutterOuterRing} bg-zinc-100 disabled:border-zinc-300 disabled:cursor-not-allowed flex items-center justify-center shadow-lg active:scale-95 transition shrink-0`}
+                className={`group relative w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] rounded-full border-[3px] ${accent.shutterOuterRing} bg-zinc-100 disabled:border-zinc-300 disabled:cursor-not-allowed flex items-center justify-center shadow-lg active:scale-95 transition shrink-0`}
               >
                 <span
-                  className={`w-[54px] h-[54px] sm:w-[58px] sm:h-[58px] rounded-full ${accent.shutterCore} group-hover:scale-[0.96] group-disabled:bg-zinc-200 transition-transform`}
+                  className={`w-[48px] h-[48px] sm:w-[58px] sm:h-[58px] rounded-full ${accent.shutterCore} group-hover:scale-[0.96] group-disabled:bg-zinc-200 transition-transform`}
                 />
               </button>
             ) : (
@@ -1553,7 +1627,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 type="button"
                 onClick={handleStopCapture}
                 aria-label="Hentikan Hitung Mundur"
-                className="w-[68px] h-[68px] sm:w-[74px] sm:h-[74px] rounded-full bg-rose-50 border-[3px] border-rose-500 flex items-center justify-center active:scale-95 transition shrink-0"
+                className="w-[62px] h-[62px] sm:w-[74px] sm:h-[74px] rounded-full bg-rose-50 border-[3px] border-rose-500 flex items-center justify-center active:scale-95 transition shrink-0"
               >
                 <Square className="w-6 h-6 text-rose-500 fill-rose-500" />
               </button>
@@ -1564,7 +1638,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
                 type="button"
                 onClick={onOpenReview}
                 aria-label={`Preview Strip ${currentStripNumber}`}
-                className={`min-h-[46px] px-3.5 rounded-xl ${accent.buttonBg} ${accent.buttonText} text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap`}
+                className={`min-h-[44px] sm:min-h-[46px] px-2.5 sm:px-3.5 rounded-xl ${accent.buttonBg} ${accent.buttonText} text-xs font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition whitespace-nowrap`}
               >
                 <Eye className="w-4 h-4" />
                 <span className="hidden sm:inline">Preview</span>
@@ -1578,7 +1652,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
             onClick={() => togglePopover('gallery')}
             aria-label="Buka Galeri dan Upload Foto Manual"
             aria-expanded={activePopover === 'gallery'}
-            className={`min-h-[52px] min-w-[96px] sm:min-w-[122px] px-3 rounded-xl border flex items-center justify-center gap-2 transition whitespace-nowrap ${
+            className={`min-h-[48px] sm:min-h-[52px] min-w-0 sm:min-w-[122px] px-2.5 sm:px-3 rounded-xl border flex items-center justify-center gap-1.5 sm:gap-2 transition whitespace-nowrap ${
               activePopover === 'gallery'
                 ? accent.activeGlass
                 : 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200/80 text-zinc-800'

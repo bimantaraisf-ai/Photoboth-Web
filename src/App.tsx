@@ -24,6 +24,7 @@ import {
   saveSessionBackup,
 } from './utils/indexedDbBackup';
 import {
+  compressBrandImageToDataUrl,
   loadOperatorSettings,
   saveOperatorSettings,
 } from './utils/settingsStorage';
@@ -269,13 +270,19 @@ export default function App() {
       const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
       if (files.length === 0) return;
 
-      const readAsDataUrl = (file: File) =>
-        new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-          reader.readAsDataURL(file);
-        });
+      const readAsDataUrl = async (file: File) => {
+        try {
+          // Downscale massive 12-48MP phone uploads safely to 1600px (above 300 DPI slot requirements)
+          return await compressBrandImageToDataUrl(file, 1600);
+        } catch {
+          return new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result));
+            reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+            reader.readAsDataURL(file);
+          });
+        }
+      };
 
       const dataUrls = await Promise.all(files.map(readAsDataUrl));
 
@@ -339,83 +346,95 @@ export default function App() {
     setReviewingStrip(rendered);
   };
 
+  const isConfirmingRef = useRef<boolean>(false);
+
   const handleConfirmStrip = async () => {
-    const confirmedStrip = reviewingStrip ?? (await buildCurrentStripRender(slots));
-    const nextCompleted = [...completedStrips, confirmedStrip];
-    setCompletedStrips(nextCompleted);
-    setReviewingStrip(null);
+    if (isConfirmingRef.current) return;
+    isConfirmingRef.current = true;
+    setIsRenderingStrip(true);
 
-    // Auto-generate looping animated GIF from current strip raw poses if enabled
-    const validPhotos = slots.filter((s): s is CapturedSlotPhoto => Boolean(s));
-    let newGif: RenderedGif | null = null;
-    if (settings.autoGifEnabled && validPhotos.length > 0) {
-      try {
-        newGif = await generateGifFromSlotPhotos({
-          photos: validPhotos,
-          layoutId,
-          filterId,
-          speed: settings.gifSpeed,
-          stripIndex: currentStripNumber,
-          sessionId,
-        });
-      } catch (err) {
-        console.error('Gagal menghasilkan animasi GIF:', err);
+    try {
+      const confirmedStrip = reviewingStrip ?? (await buildCurrentStripRender(slots));
+      const nextCompleted = [...completedStrips, confirmedStrip];
+      setCompletedStrips(nextCompleted);
+
+      // Auto-generate looping animated GIF from current strip raw poses if enabled
+      const validPhotos = slots.filter((s): s is CapturedSlotPhoto => Boolean(s));
+      let newGif: RenderedGif | null = null;
+      if (settings.autoGifEnabled && validPhotos.length > 0) {
+        try {
+          newGif = await generateGifFromSlotPhotos({
+            photos: validPhotos,
+            layoutId,
+            filterId,
+            speed: settings.gifSpeed,
+            stripIndex: currentStripNumber,
+            sessionId,
+          });
+        } catch (err) {
+          console.error('Gagal menghasilkan animasi GIF:', err);
+        }
       }
-    }
-    const nextGifs = newGif ? [...completedGifs, newGif] : completedGifs;
-    if (newGif) {
-      setCompletedGifs(nextGifs);
-    }
-
-    // Silent background auto-backup to IndexedDB (includes both strips and GIFs)
-    const backupRecord: BackupSessionRecord = {
-      id: sessionId,
-      createdAt: nextCompleted[0]?.createdAt ?? Date.now(),
-      layoutId,
-      layoutName: activeLayout.name,
-      frameId,
-      caption,
-      stripCount: nextCompleted.length,
-      strips: nextCompleted.map((s) => ({
-        id: s.id,
-        stripIndex: s.stripIndex,
-        width: s.width,
-        height: s.height,
-        dataUrl: s.dataUrl,
-        createdAt: s.createdAt,
-      })),
-      gifs: nextGifs.map((g) => ({
-        id: g.id,
-        stripIndex: g.stripIndex,
-        width: g.width,
-        height: g.height,
-        dataUrl: g.dataUrl,
-        createdAt: g.createdAt,
-      })),
-    };
-    saveSessionBackup(backupRecord).catch(() => {});
-
-    // Optional Operator Auto-Download to Downloads folder
-    if (settings.autoDownloadToDevice) {
-      triggerDataUrlDownload(
-        confirmedStrip.dataUrl,
-        `LensaBooth-${sessionId.slice(-5)}-Strip-${confirmedStrip.stripIndex}.png`,
-      );
+      const nextGifs = newGif ? [...completedGifs, newGif] : completedGifs;
       if (newGif) {
-        triggerDataUrlDownload(
-          newGif.dataUrl,
-          `LensaBooth-${sessionId.slice(-5)}-Animasi-${newGif.stripIndex}.gif`,
-        );
+        setCompletedGifs(nextGifs);
       }
-    }
 
-    if (currentStripNumber < totalStrips) {
-      setCurrentStripNumber((n) => n + 1);
+      // Silent background auto-backup to IndexedDB (includes both strips and GIFs)
+      const backupRecord: BackupSessionRecord = {
+        id: sessionId,
+        createdAt: nextCompleted[0]?.createdAt ?? Date.now(),
+        layoutId,
+        layoutName: activeLayout.name,
+        frameId,
+        caption,
+        stripCount: nextCompleted.length,
+        strips: nextCompleted.map((s) => ({
+          id: s.id,
+          stripIndex: s.stripIndex,
+          width: s.width,
+          height: s.height,
+          dataUrl: s.dataUrl,
+          createdAt: s.createdAt,
+        })),
+        gifs: nextGifs.map((g) => ({
+          id: g.id,
+          stripIndex: g.stripIndex,
+          width: g.width,
+          height: g.height,
+          dataUrl: g.dataUrl,
+          createdAt: g.createdAt,
+        })),
+      };
+      saveSessionBackup(backupRecord).catch(() => {});
+
+      // Optional Operator Auto-Download to Downloads folder
+      if (settings.autoDownloadToDevice) {
+        triggerDataUrlDownload(
+          confirmedStrip.dataUrl,
+          `LensaBooth-${sessionId.slice(-5)}-Strip-${confirmedStrip.stripIndex}.png`,
+        );
+        if (newGif) {
+          triggerDataUrlDownload(
+            newGif.dataUrl,
+            `LensaBooth-${sessionId.slice(-5)}-Animasi-${newGif.stripIndex}.gif`,
+          );
+        }
+      }
+
+      setReviewingStrip(null);
       setSlots(Array(activeLayout.slotCount).fill(null));
       setRetakeTargetIndex(null);
       lastAutoReviewedSignatureRef.current = '';
-    } else {
-      setSessionFinished(true);
+
+      if (currentStripNumber < totalStrips) {
+        setCurrentStripNumber((n) => n + 1);
+      } else {
+        setSessionFinished(true);
+      }
+    } finally {
+      isConfirmingRef.current = false;
+      setIsRenderingStrip(false);
     }
   };
 
@@ -502,6 +521,12 @@ export default function App() {
               isMidSession={isMidSession}
               retakeTargetIndex={retakeTargetIndex}
               cameraDevices={cameraDevices}
+              isRemoteShutterBlocked={
+                settingsOpen ||
+                pinModalOpen ||
+                Boolean(reviewingStrip) ||
+                (settings.attractScreenEnabled && attractVisible)
+              }
               onRefreshCameraDevices={refreshCameraDevices}
               onSelectPreferredCamera={handleSelectPreferredCamera}
               onOpenOperatorSettings={() => handleRequestOpenOperatorSettings('branding')}

@@ -8,10 +8,18 @@ interface GuestGalleryViewProps {
   payload: GalleryPayload | null;
 }
 
+const GUEST_FETCH_TIMEOUT_MS = 15_000;
+
 async function fetchValidatedImageBlob(urls: string[]): Promise<Blob | null> {
   for (const candidate of urls) {
+    const controller = new AbortController();
+    const timerId = window.setTimeout(() => controller.abort(), GUEST_FETCH_TIMEOUT_MS);
     try {
-      const response = await fetch(candidate, { mode: 'cors', cache: 'no-store' });
+      const response = await fetch(candidate, {
+        mode: 'cors',
+        cache: 'no-store',
+        signal: controller.signal,
+      });
       if (!response.ok) continue;
 
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
@@ -27,6 +35,8 @@ async function fetchValidatedImageBlob(urls: string[]): Promise<Blob | null> {
       return new Blob([arrayBuffer], { type: detectedMime });
     } catch {
       // Try next CDN fallback candidate
+    } finally {
+      window.clearTimeout(timerId);
     }
   }
   return null;

@@ -11,7 +11,7 @@ export function getAudioContext(): AudioContext | null {
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtx) return null;
-  if (!sharedAudioContext) {
+  if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
     try {
       sharedAudioContext = new AudioCtx();
     } catch {
@@ -30,6 +30,16 @@ export function unlockAudio(): void {
   if (ctx && ctx.state === 'suspended') {
     ctx.resume().catch(() => {});
   }
+}
+
+/**
+ * Closes shared AudioContext on booth teardown to release hardware audio session cleanly.
+ */
+export function disposeAudioContext(): void {
+  if (sharedAudioContext && sharedAudioContext.state !== 'closed') {
+    sharedAudioContext.close().catch(() => {});
+  }
+  sharedAudioContext = null;
 }
 
 /**
@@ -90,10 +100,30 @@ export function playShutterSound(enabled: boolean = true): void {
   filter.connect(mainGain);
   mainGain.connect(ctx.destination);
 
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      oscGain.disconnect();
+    } catch {
+      // Ignore disconnect error
+    }
+  };
+
+  noiseSource.onended = () => {
+    try {
+      noiseSource.disconnect();
+      filter.disconnect();
+      mainGain.disconnect();
+    } catch {
+      // Ignore disconnect error
+    }
+  };
+
   try {
     osc.start(now);
     osc.stop(now + 0.05);
     noiseSource.start(now);
+    noiseSource.stop(now + 0.11);
   } catch {
     // Audio failure suppressed gracefully
   }
@@ -126,6 +156,15 @@ export function playCountdownBeep(isFinal: boolean = false, enabled: boolean = t
 
   osc.connect(gain);
   gain.connect(ctx.destination);
+
+  osc.onended = () => {
+    try {
+      osc.disconnect();
+      gain.disconnect();
+    } catch {
+      // Ignore disconnect error
+    }
+  };
 
   try {
     osc.start(now);

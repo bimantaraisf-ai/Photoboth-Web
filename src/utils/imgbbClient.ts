@@ -7,6 +7,8 @@ import type {
 } from '../types/photobooth';
 import { dataUrlToBlob } from './canvasRenderer';
 
+export const DEFAULT_UPLOAD_TIMEOUT_MS = 18_000;
+
 export interface ImgBBResponseData {
   url?: string;
   display_url?: string;
@@ -49,53 +51,123 @@ export function extractFullResolutionImgBBUrl(
   return null;
 }
 
+export interface UploadMediaOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
 /**
- * Uploads a single rendered 300 DPI PNG strip to ImgBB API with expiration support.
+ * Shared ImgBB uploader with AbortController timeout and offline/network resilience.
  */
-export async function uploadStripToImgBB(
-  strip: RenderedStrip,
+async function uploadMediaBlobToImgBB(
+  dataUrl: string,
+  filename: string,
+  fallbackLabel: string,
   apiKey: string,
   expiration: ImgBBExpirationSeconds,
-): Promise<UploadedStripResult> {
+  options: UploadMediaOptions = {},
+): Promise<{ url: string; deleteUrl?: string }> {
   const trimmedKey = apiKey.trim();
   if (!trimmedKey) {
     throw new Error('ImgBB API Key belum diatur di Pengaturan Operator.');
   }
 
-  const filename = `lensabooth-strip-${strip.stripIndex}-${Date.now()}.png`;
-  const pngBlob = dataUrlToBlob(strip.dataUrl);
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error(
+      'Perangkat sedang offline. Foto tetap aman di riwayat backup lokal & siap dicetak 4R.',
+    );
+  }
 
+  const blob = dataUrlToBlob(dataUrl);
   const formData = new FormData();
   formData.append('key', trimmedKey);
-  formData.append('image', pngBlob, filename);
+  formData.append('image', blob, filename);
   formData.append('expiration', String(expiration));
-  formData.append('name', filename.replace(/\.png$/, ''));
+  formData.append('name', filename.replace(/\.[^.]+$/, ''));
 
-  const response = await fetch('https://api.imgbb.com/1/upload', {
-    method: 'POST',
-    body: formData,
-  });
+  const timeoutMs = options.timeoutMs ?? DEFAULT_UPLOAD_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
 
-  let payload: ImgBBSuccessResponse | null = null;
+  const onExternalAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) {
+      throw new DOMException('Upload dibatalkan.', 'AbortError');
+    }
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const timerId = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
   try {
-    payload = (await response.json()) as ImgBBSuccessResponse;
-  } catch {
-    throw new Error(`ImgBB merespons status ${response.status} tanpa data JSON.`);
+    const response = await fetch('https://api.imgbb.com/1/upload', {
+      method: 'POST',
+      body: formData,
+      signal: controller.signal,
+    });
+
+    let payload: ImgBBSuccessResponse | null = null;
+    try {
+      payload = (await response.json()) as ImgBBSuccessResponse;
+    } catch {
+      throw new Error(`ImgBB merespons status ${response.status} tanpa data JSON.`);
+    }
+
+    const fullResUrl = extractFullResolutionImgBBUrl(payload?.data);
+
+    if (!response.ok || !payload?.success || !fullResUrl) {
+      const errMsg = payload?.error?.message || `Gagal mengunggah ${fallbackLabel} ke ImgBB.`;
+      throw new Error(errMsg);
+    }
+
+    return {
+      url: fullResUrl,
+      deleteUrl: payload.data?.delete_url,
+    };
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      if (timedOut) {
+        throw new Error(
+          `Koneksi ke server QR lambat (batas waktu ${Math.round(timeoutMs / 1000)} detik habis). Foto tetap aman di backup lokal & bisa dicetak 4R.`,
+        );
+      }
+      throw err;
+    }
+    if (err instanceof TypeError) {
+      throw new Error(
+        'Koneksi internet terputus saat mengunggah ke ImgBB. Foto tetap tersimpan aman di perangkat untuk backup ZIP & cetak 4R.',
+      );
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timerId);
+    if (options.signal) {
+      options.signal.removeEventListener('abort', onExternalAbort);
+    }
   }
+}
 
-  const fullResUrl = extractFullResolutionImgBBUrl(payload?.data);
-
-  if (!response.ok || !payload?.success || !fullResUrl) {
-    const errMsg =
-      payload?.error?.message || `Gagal mengunggah Strip ${strip.stripIndex} ke ImgBB.`;
-    throw new Error(errMsg);
-  }
-
-  return {
-    stripIndex: strip.stripIndex,
-    url: fullResUrl,
-    deleteUrl: payload.data?.delete_url,
-  };
+/**
+ * Uploads a single rendered 300 DPI PNG strip to ImgBB API with timeout protection.
+ */
+export async function uploadStripToImgBB(
+  strip: RenderedStrip,
+  apiKey: string,
+  expiration: ImgBBExpirationSeconds,
+  options?: UploadMediaOptions,
+): Promise<UploadedStripResult> {
+  const uploaded = await uploadMediaBlobToImgBB(
+    strip.dataUrl,
+    `lensabooth-strip-${strip.stripIndex}-${Date.now()}.png`,
+    `Strip ${strip.stripIndex}`,
+    apiKey,
+    expiration,
+    options,
+  );
+  return { stripIndex: strip.stripIndex, ...uploaded };
 }
 
 /**
@@ -105,61 +177,32 @@ export async function uploadAllStripsToImgBB(
   strips: RenderedStrip[],
   apiKey: string,
   expiration: ImgBBExpirationSeconds,
+  options?: UploadMediaOptions,
 ): Promise<UploadedStripResult[]> {
   const results = await Promise.all(
-    strips.map((strip) => uploadStripToImgBB(strip, apiKey, expiration)),
+    strips.map((strip) => uploadStripToImgBB(strip, apiKey, expiration, options)),
   );
   return results.sort((a, b) => a.stripIndex - b.stripIndex);
 }
 
 /**
- * Uploads an animated looping GIF to ImgBB API with expiration support.
+ * Uploads an animated looping GIF to ImgBB API with timeout protection.
  */
 export async function uploadGifToImgBB(
   gif: RenderedGif,
   apiKey: string,
   expiration: ImgBBExpirationSeconds,
+  options?: UploadMediaOptions,
 ): Promise<UploadedGifResult> {
-  const trimmedKey = apiKey.trim();
-  if (!trimmedKey) {
-    throw new Error('ImgBB API Key belum diatur di Pengaturan Operator.');
-  }
-
-  const filename = `lensabooth-animasi-${gif.stripIndex}-${Date.now()}.gif`;
-  const gifBlob = dataUrlToBlob(gif.dataUrl);
-
-  const formData = new FormData();
-  formData.append('key', trimmedKey);
-  formData.append('image', gifBlob, filename);
-  formData.append('expiration', String(expiration));
-  formData.append('name', filename.replace(/\.gif$/, ''));
-
-  const response = await fetch('https://api.imgbb.com/1/upload', {
-    method: 'POST',
-    body: formData,
-  });
-
-  let payload: ImgBBSuccessResponse | null = null;
-  try {
-    payload = (await response.json()) as ImgBBSuccessResponse;
-  } catch {
-    throw new Error(`ImgBB merespons status ${response.status} tanpa data JSON.`);
-  }
-
-  const fullResUrl = extractFullResolutionImgBBUrl(payload?.data);
-
-  if (!response.ok || !payload?.success || !fullResUrl) {
-    const errMsg =
-      payload?.error?.message ||
-      `Gagal mengunggah Animasi GIF Strip ${gif.stripIndex} ke ImgBB.`;
-    throw new Error(errMsg);
-  }
-
-  return {
-    stripIndex: gif.stripIndex,
-    url: fullResUrl,
-    deleteUrl: payload.data?.delete_url,
-  };
+  const uploaded = await uploadMediaBlobToImgBB(
+    gif.dataUrl,
+    `lensabooth-animasi-${gif.stripIndex}-${Date.now()}.gif`,
+    `Animasi GIF Strip ${gif.stripIndex}`,
+    apiKey,
+    expiration,
+    options,
+  );
+  return { stripIndex: gif.stripIndex, ...uploaded };
 }
 
 /**
@@ -170,13 +213,14 @@ export async function uploadAllMediaToImgBB(
   gifs: RenderedGif[],
   apiKey: string,
   expiration: ImgBBExpirationSeconds,
+  options?: UploadMediaOptions,
 ): Promise<{
   stripResults: UploadedStripResult[];
   gifResults: UploadedGifResult[];
 }> {
   const [stripResults, gifResults] = await Promise.all([
-    Promise.all(strips.map((strip) => uploadStripToImgBB(strip, apiKey, expiration))),
-    Promise.all(gifs.map((gif) => uploadGifToImgBB(gif, apiKey, expiration))),
+    Promise.all(strips.map((strip) => uploadStripToImgBB(strip, apiKey, expiration, options))),
+    Promise.all(gifs.map((gif) => uploadGifToImgBB(gif, apiKey, expiration, options))),
   ]);
 
   return {

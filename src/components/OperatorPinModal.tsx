@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Delete, Lock, ShieldCheck, X } from 'lucide-react';
+import { verifyOperatorPin } from '../utils/settingsStorage';
 
 interface OperatorPinModalProps {
   isOpen: boolean;
@@ -16,31 +17,38 @@ export const OperatorPinModal: React.FC<OperatorPinModalProps> = ({
 }) => {
   const [enteredPin, setEnteredPin] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
 
-  // Reset state whenever modal opens
+  // Reset state & trap keyboard focus inside modal whenever it opens
   useEffect(() => {
     if (isOpen) {
       setEnteredPin('');
       setErrorMessage(null);
+      window.setTimeout(() => dialogRef.current?.focus(), 0);
     }
   }, [isOpen]);
 
-  const handleSubmit = (pinToVerify = enteredPin) => {
-    if (!expectedPin || pinToVerify.trim() === expectedPin.trim()) {
-      setErrorMessage(null);
-      setEnteredPin('');
-      onSuccess();
-    } else {
-      setErrorMessage('PIN salah. Silakan coba lagi.');
-      setEnteredPin('');
-    }
-  };
+  const handleSubmit = useCallback(
+    (pinToVerify = enteredPin) => {
+      if (
+        expectedPin.trim().length > 0 &&
+        verifyOperatorPin(pinToVerify, expectedPin)
+      ) {
+        setErrorMessage(null);
+        setEnteredPin('');
+        onSuccess();
+      } else {
+        setErrorMessage('PIN salah. Silakan coba lagi.');
+        setEnteredPin('');
+      }
+    },
+    [enteredPin, expectedPin, onSuccess],
+  );
 
   const handleDigitPress = (digit: string) => {
     setErrorMessage(null);
     if (enteredPin.length >= 12) return;
-    const nextPin = enteredPin + digit;
-    setEnteredPin(nextPin);
+    setEnteredPin((prev) => prev + digit);
   };
 
   const handleDelete = () => {
@@ -48,31 +56,44 @@ export const OperatorPinModal: React.FC<OperatorPinModalProps> = ({
     setEnteredPin((prev) => prev.slice(0, -1));
   };
 
-  // Physical keyboard support
+  // Physical keyboard support & strict capture-phase isolation from remote shutter / Esc bypass
   useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key >= '0' && e.key <= '9') {
         e.preventDefault();
+        e.stopPropagation();
         setErrorMessage(null);
         setEnteredPin((prev) => (prev.length < 12 ? prev + e.key : prev));
       } else if (e.key === 'Backspace') {
         e.preventDefault();
+        e.stopPropagation();
         setErrorMessage(null);
         setEnteredPin((prev) => prev.slice(0, -1));
       } else if (e.key === 'Enter') {
         e.preventDefault();
+        e.stopPropagation();
         handleSubmit();
-      } else if (e.key === 'Escape') {
+      } else if (
+        e.key === 'Escape' ||
+        e.key === ' ' ||
+        e.key === 'Spacebar' ||
+        e.key === 'AudioVolumeUp' ||
+        e.key === 'AudioVolumeDown' ||
+        e.key === 'VolumeUp' ||
+        e.key === 'VolumeDown' ||
+        e.key === 'Camera'
+      ) {
+        // Block remote shutter keys and prevent Esc from bypassing/dismissing the PIN lock
         e.preventDefault();
-        onClose();
+        e.stopPropagation();
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, enteredPin, expectedPin]);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [isOpen, handleSubmit]);
 
   if (!isOpen) return null;
 
@@ -87,9 +108,16 @@ export const OperatorPinModal: React.FC<OperatorPinModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pin-modal-title"
+      data-testid="operator-pin-modal"
+      onClick={(e) => e.stopPropagation()}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-sm select-none animate-in fade-in duration-150"
     >
-      <div className="w-full max-w-[340px] sm:max-w-[360px] bg-white rounded-3xl p-6 shadow-2xl border border-zinc-200/80 flex flex-col items-center">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[340px] sm:max-w-[360px] bg-white rounded-3xl p-6 shadow-2xl border border-zinc-200/80 flex flex-col items-center focus:outline-none"
+      >
         {/* Header Icon & Close */}
         <div className="w-full flex items-center justify-between mb-2">
           <div className="w-10 h-10 rounded-2xl bg-zinc-100 flex items-center justify-center text-zinc-800">

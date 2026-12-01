@@ -76,6 +76,8 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraBgInputRef = useRef<HTMLInputElement | null>(null);
   const attractBgInputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
 
   // Backup history state
   const [sessions, setSessions] = useState<BackupSessionRecord[]>([]);
@@ -97,8 +99,21 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
       setShareFeedback(null);
       setLogoUploadError(null);
       onRefreshCameraDevices();
+      window.setTimeout(() => dialogRef.current?.focus(), 0);
+    } else {
+      // Release potentially large IndexedDB Base64 arrays when modal closes
+      setSessions([]);
+      setPreviewSession(null);
     }
   }, [isOpen, initialTab, settings, onRefreshCameraDevices]);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const refreshBackups = useCallback(async () => {
     setLoadingBackups(true);
@@ -135,11 +150,18 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
         : nextDraft.studioDefaultCaption.trim() || cleanedTitle,
       imgbbApiKey: nextDraft.imgbbApiKey.trim(),
       publicAppUrl: cleanedUrl,
+      operatorPin: nextDraft.operatorPin.trim(),
     };
     onSaveSettings(next);
     setDraft(next);
     setSavedToast(true);
-    window.setTimeout(() => setSavedToast(false), 2000);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null;
+      setSavedToast(false);
+    }, 2000);
   };
 
   const handleSave = (e: React.FormEvent) => {
@@ -274,7 +296,11 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
       aria-labelledby="operator-settings-title"
       className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
     >
-      <div className="w-full max-w-2xl bg-white border border-zinc-200 rounded-3xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-2xl bg-white border border-zinc-200 rounded-3xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[90vh] focus:outline-none"
+      >
         {/* Modal Header */}
         <div className="flex items-center justify-between gap-4 px-5 py-4 border-b border-zinc-200 shrink-0">
           <div>
@@ -1352,7 +1378,7 @@ export const OperatorSettingsModal: React.FC<OperatorSettingsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setClearStep(0)}
-                          className="min-h-[42px] px-4 rounded-xl bg-white/10 text-zinc-200 text-xs font-medium"
+                          className="min-h-[42px] px-4 rounded-xl bg-white hover:bg-zinc-100 border border-rose-300 text-zinc-800 text-xs font-medium transition"
                         >
                           Batalkan
                         </button>

@@ -119,61 +119,67 @@ export async function generateGifFromSlotPhotos(
 
   const processedFrames: ProcessedFrame[] = [];
 
-  for (let i = 0; i < photos.length; i++) {
-    const photo = photos[i];
-    ctx.clearRect(0, 0, targetWidth, targetHeight);
+  try {
+    for (let i = 0; i < photos.length; i++) {
+      const photo = photos[i];
+      ctx.clearRect(0, 0, targetWidth, targetHeight);
 
-    const img = await loadHtmlImage(photo.dataUrl);
-    const crop = computeCoverCrop(
-      img.naturalWidth || img.width,
-      img.naturalHeight || img.height,
-      targetWidth,
-      targetHeight,
-    );
-
-    const photoFilter = buildCombinedFilterCss(
-      photo.filterId || filterId,
-      photo.exposureEv ?? 0,
-    );
-
-    ctx.save();
-    ctx.filter = photoFilter;
-
-    if (photo.mirrored) {
-      ctx.translate(targetWidth, 0);
-      ctx.scale(-1, 1);
-      ctx.drawImage(
-        img,
-        crop.sx,
-        crop.sy,
-        crop.sw,
-        crop.sh,
-        0,
-        0,
+      const img = await loadHtmlImage(photo.dataUrl);
+      const crop = computeCoverCrop(
+        img.naturalWidth || img.width,
+        img.naturalHeight || img.height,
         targetWidth,
         targetHeight,
       );
-    } else {
-      ctx.drawImage(
-        img,
-        crop.sx,
-        crop.sy,
-        crop.sw,
-        crop.sh,
-        0,
-        0,
-        targetWidth,
-        targetHeight,
+
+      // Prefer the active strip filterId so Auto-GIF matches 300 DPI Strip 100%
+      const photoFilter = buildCombinedFilterCss(
+        filterId || photo.filterId,
+        photo.exposureEv ?? 0,
       );
+
+      ctx.save();
+      ctx.filter = photoFilter;
+
+      if (photo.mirrored) {
+        ctx.translate(targetWidth, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(
+          img,
+          crop.sx,
+          crop.sy,
+          crop.sw,
+          crop.sh,
+          0,
+          0,
+          targetWidth,
+          targetHeight,
+        );
+      } else {
+        ctx.drawImage(
+          img,
+          crop.sx,
+          crop.sy,
+          crop.sw,
+          crop.sh,
+          0,
+          0,
+          targetWidth,
+          targetHeight,
+        );
+      }
+      ctx.filter = 'none';
+      ctx.restore();
+
+      const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+      const palette = quantize(imgData.data, 256, { format: 'rgb565' });
+      const index = applyPalette(imgData.data, palette, 'rgb565');
+
+      processedFrames.push({ index, palette });
     }
-    ctx.filter = 'none';
-    ctx.restore();
-
-    const imgData = ctx.getImageData(0, 0, targetWidth, targetHeight);
-    const palette = quantize(imgData.data, 256, { format: 'rgb565' });
-    const index = applyPalette(imgData.data, palette, 'rgb565');
-
-    processedFrames.push({ index, palette });
+  } finally {
+    canvas.width = 0;
+    canvas.height = 0;
   }
 
   // 2. Encode animated GIF with playback sequence and looping

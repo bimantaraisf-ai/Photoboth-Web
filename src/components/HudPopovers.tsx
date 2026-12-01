@@ -413,7 +413,7 @@ export const HudPopovers: React.FC<HudPopoversProps> = ({
                       role="tab"
                       aria-selected={active}
                       onClick={() => setFrameCategory(cat.id)}
-                      className={`min-h-[38px] px-1 rounded-lg text-[11px] font-semibold transition whitespace-nowrap ${
+                      className={`min-h-[38px] px-1 rounded-lg text-[11px] font-semibold transition truncate ${
                         active
                           ? `${accent.buttonBg} ${accent.buttonText}`
                           : 'text-zinc-600 hover:text-zinc-900'

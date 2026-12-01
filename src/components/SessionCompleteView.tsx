@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -76,6 +76,18 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
   const [mediaTab, setMediaTab] = useState<'all' | 'strips' | 'gifs'>('all');
   const [qrTab, setQrTab] = useState<'single' | 'per-strip'>('single');
   const [copiedLink, setCopiedLink] = useState<boolean>(false);
+
+  const uploadAbortRef = useRef<AbortController | null>(null);
+  const printTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      uploadAbortRef.current?.abort();
+      if (printTimerRef.current !== null) window.clearTimeout(printTimerRef.current);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const printPlan = useMemo(
     () =>
@@ -183,7 +195,11 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
       sheetPreviews.map((s) => s.dataUrl),
       copyCount,
     );
-    window.setTimeout(() => {
+    if (printTimerRef.current !== null) {
+      window.clearTimeout(printTimerRef.current);
+    }
+    printTimerRef.current = window.setTimeout(() => {
+      printTimerRef.current = null;
       window.print();
     }, 60);
   };
@@ -197,6 +213,10 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
       return;
     }
 
+    uploadAbortRef.current?.abort();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+
     setIsUploadingQr(true);
     try {
       const { stripResults, gifResults } = await uploadAllMediaToImgBB(
@@ -204,18 +224,25 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
         gifs,
         settings.imgbbApiKey,
         settings.imgbbExpiration,
+        { signal: controller.signal },
       );
-      setUploadedResults(stripResults);
-      setUploadedGifs(gifResults);
-      setQrTab('single');
+      if (!controller.signal.aborted) {
+        setUploadedResults(stripResults);
+        setUploadedGifs(gifResults);
+        setQrTab('single');
+      }
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       setUploadError(
         err instanceof Error
           ? err.message
-          : 'Gagal mengunggah foto dan animasi GIF ke ImgBB. Periksa koneksi internet dan API Key Anda.',
+          : 'Gagal mengunggah foto dan animasi GIF ke ImgBB. Foto tetap tersimpan di backup lokal & siap dicetak 4R.',
       );
     } finally {
-      setIsUploadingQr(false);
+      if (uploadAbortRef.current === controller) {
+        uploadAbortRef.current = null;
+        setIsUploadingQr(false);
+      }
     }
   };
 
@@ -224,7 +251,11 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
     try {
       await navigator.clipboard.writeText(galleryUrl);
       setCopiedLink(true);
-      window.setTimeout(() => setCopiedLink(false), 2000);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopiedLink(false);
+      }, 2000);
     } catch {
       setCopiedLink(false);
     }
@@ -720,6 +751,8 @@ export const SessionCompleteView: React.FC<SessionCompleteViewProps> = ({
                     </button>
                     <a
                       href={galleryUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="min-h-[44px] px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold flex items-center gap-2 transition whitespace-nowrap"
                     >
                       <ExternalLink className="w-4 h-4" />
